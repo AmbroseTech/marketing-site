@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole, ListingType, ScanStatus, AbuseReportStatus } from "@prisma/client";
+import { PrismaClient, UserRole, ListingType, ScanStatus, AbuseReportStatus, FeatureFlagMode } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -69,11 +69,17 @@ const BOOST_TIERS = [
 ];
 
 const FEATURE_FLAGS = [
-  { key: "boosts", label: "Boost Visibility Slider", description: "Allow verified owners to purchase featured boosts via Pesapal.", enabled: true },
-  { key: "monitoring", label: "Monthly Monitoring", description: "Automatic scheduled re-scans and uptime alerts for verified sites.", enabled: true },
-  { key: "pdf_export", label: "PDF Report Export", description: "Paid downloadable PDF audit reports.", enabled: false },
-  { key: "ga_connector", label: "Google Analytics Connector", description: "Optional read-only GA4 and Search Console verified traffic sync.", enabled: false },
-  { key: "active_zap_scans", label: "Active OWASP ZAP Scans", description: "Opt-in active security testing for verified sites with owner consent.", enabled: false }
+  { key: "boosts", label: "Boost Visibility Slider", description: "Allow verified owners to purchase featured boosts via Pesapal.", enabled: true, mode: FeatureFlagMode.ON },
+  { key: "monitoring", label: "Monthly Monitoring", description: "Automatic scheduled re-scans and uptime alerts for verified sites.", enabled: true, mode: FeatureFlagMode.ON },
+  { key: "pdf_export", label: "PDF Report Export", description: "Paid downloadable PDF audit reports.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "ga_connector", label: "Google Analytics Connector", description: "Optional read-only GA4 and Search Console verified traffic sync.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "active_zap_scans", label: "Active OWASP ZAP Scans", description: "Opt-in active security testing for verified sites with owner consent.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "chat", label: "Chat", description: "Messaging for people connected through a listing, application, or offer.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "chat_attachments", label: "Chat attachments", description: "File uploads and previews in chat. Requires Chat.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "chat_voice_notes", label: "Chat voice notes", description: "Voice-note recording and playback. Requires Chat.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "calls_audio", label: "Audio calls", description: "One-to-one audio calls. Requires Chat.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "calls_video", label: "Video calls", description: "One-to-one video calls and screen share. Requires Audio calls.", enabled: false, mode: FeatureFlagMode.OFF },
+  { key: "push_notifications", label: "Push notifications", description: "Web Push for messages and calls. Requires Chat.", enabled: false, mode: FeatureFlagMode.OFF }
 ];
 
 async function main() {
@@ -101,7 +107,7 @@ async function main() {
     await prisma.featureFlag.upsert({
       where: { key: flag.key },
       update: { label: flag.label, description: flag.description },
-      create: flag
+      create: { ...flag, allowlistEmails: [], comingSoon: false }
     });
   }
 

@@ -285,6 +285,7 @@ export function AdminDashboardClient({
   }
 
   async function handleToggleFlag(key: string, enabled: boolean) {
+    if (!window.confirm(`${enabled ? "Turn on" : "Turn off"} ${key}? This change applies to users immediately.`)) return;
     const res = await fetch("/api/admin/flags", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -432,6 +433,7 @@ export function AdminDashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/features" className="rounded-xl border border-violet-400/30 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-100 transition hover:bg-violet-500/20">Feature switches</Link>
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/80 px-2.5 py-1.5">
             <input
               type="text"

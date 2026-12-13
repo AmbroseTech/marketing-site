@@ -102,6 +102,13 @@ enum AbuseReportStatus {
   DISMISSED
 }
 
+enum FeatureFlagMode {
+  OFF
+  ON
+  ADMINS_ONLY
+  ALLOWLIST
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String?
@@ -532,9 +539,26 @@ model AuditLog {
 }
 
 model FeatureFlag {
-  key         String   @id
-  label       String
-  description String
-  enabled     Boolean  @default(false)
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  key             String           @id
+  label           String
+  description     String
+  enabled         Boolean          @default(false)
+  mode            FeatureFlagMode  @default(OFF)
+  allowlistEmails String[]         @default([]) @map("allowlist_emails")
+  comingSoon      Boolean          @default(false) @map("coming_soon")
+  updatedBy       String?          @map("updated_by")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  interests       FeatureInterest[]
+}
+
+model FeatureInterest {
+  id        String   @id @default(cuid())
+  flagKey   String   @map("flag_key")
+  userEmail String   @map("user_email")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  flag FeatureFlag @relation(fields: [flagKey], references: [key], onDelete: Cascade)
+
+  @@unique([flagKey, userEmail])
+  @@index([flagKey, createdAt])
 }
