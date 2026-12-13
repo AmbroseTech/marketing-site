@@ -1,30 +1,85 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GlassCard, StatusPill } from "@proofbase/ui";
+import { StatusPill } from "@proofbase/ui";
 import { getStore } from "@/lib/store";
+import { BoardExplorerClient, type BoardItem } from "@/components/BoardExplorerClient";
 
 export const dynamic = "force-dynamic";
 
-const BOARD_MAP: Record<string, { type: "SALE" | "COFOUNDER" | "HIRING"; title: string; subtitle: string }> = {
-  "for-sale": { type: "SALE", title: "Sites for sale", subtitle: "Find projects listed by verified owners. Buyers and sellers choose any third-party escrow service." },
-  cofounders: { type: "COFOUNDER", title: "Co-founders wanted", subtitle: "Meet verified builders looking for technical, growth, or domain co-founders." },
-  hiring: { type: "HIRING", title: "Hiring board", subtitle: "Explore paid, equity, and remote opportunities from verified site owners." }
+const BOARD_MAP: Record<
+  string,
+  { type: "SALE" | "COFOUNDER" | "HIRING"; title: string; subtitle: string }
+> = {
+  "for-sale": {
+    type: "SALE",
+    title: "Sites For Sale",
+    subtitle:
+      "Verified sites listed by their owners. Deals close via third-party escrow; Proofbase never holds user funds."
+  },
+  cofounders: {
+    type: "COFOUNDER",
+    title: "Co-founders Wanted",
+    subtitle: "Join verified builders looking for technical, growth, or domain co-founders."
+  },
+  hiring: {
+    type: "HIRING",
+    title: "Hiring Board",
+    subtitle: "Paid, equity, and remote opportunities posted by verified site owners."
+  }
 };
 
 export default async function BoardPage({ params }: { params: Promise<{ board: string }> }) {
   const { board } = await params;
   const meta = BOARD_MAP[board];
   if (!meta) notFound();
+
   const store = getStore();
-  const items = store.listings.filter((listing) => listing.type === meta.type && listing.status === "ACTIVE");
+  const items: BoardItem[] = store.listings
+    .filter((l) => l.type === meta.type && l.status === "ACTIVE")
+    .map((l) => {
+      const site = store.sites.find((s) => s.id === l.siteId);
+      const cat = store.categories.find((c) => c.slug === l.categorySlug);
+      return {
+        id: l.id,
+        siteId: l.siteId,
+        siteSlug: site?.slug ?? l.domain,
+        siteScore: site?.overallScore ?? 0,
+        domain: l.domain,
+        categorySlug: l.categorySlug,
+        categoryName: cat?.name ?? l.categorySlug,
+        type: l.type,
+        title: l.title,
+        description: l.description,
+        askingPriceUsd: l.askingPriceUsd,
+        equityRange: l.equityRange,
+        payRange: l.payRange,
+        dealStage: l.dealStage,
+        estWorthLow: site?.valuation.lowUsd,
+        estWorthHigh: site?.valuation.highUsd,
+        createdAt: l.createdAt
+      };
+    });
 
   return (
     <div className="space-y-6">
-      <div><StatusPill label={meta.type + " board"} tone="cyan" /><h1 className="mt-2 text-3xl font-bold text-white">{meta.title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">{meta.subtitle}</p></div>
-      {items.length > 0 ? <div className="grid gap-4 md:grid-cols-2">{items.map((item) => {
-        const site = store.sites.find((record) => record.id === item.siteId);
-        return <GlassCard key={item.id} className="space-y-3 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-all font-mono text-xs text-cyan-300">{item.domain}</span><StatusPill label="Verified owner" tone="emerald" /></div><h2 className="text-lg font-semibold text-white">{item.title}</h2><p className="text-sm leading-6 text-slate-300">{item.description}</p><div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3 text-xs"><span className="font-mono text-sm font-bold text-emerald-300">{item.askingPriceUsd ? "Asking $" + item.askingPriceUsd.toLocaleString() : item.equityRange || item.payRange || "Details on request"}</span>{site && <Link href={"/report/" + site.slug} className="text-cyan-300 hover:underline">View report (score {site.overallScore})</Link>}</div></GlassCard>;
-      })}</div> : <GlassCard className="p-6 text-center sm:p-8"><h2 className="text-lg font-semibold text-white">No active listings yet</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-400">Check back soon. Owners must verify their sites before they can post a sale, co-founder, or hiring opportunity.</p><Link href="/leaderboards" className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-cyan-400/30 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/10">Explore site rankings</Link></GlassCard>}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <StatusPill label={`${meta.type} BOARD`} tone="cyan" />
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{meta.title}</h1>
+          <p className="mt-1 text-sm font-medium text-slate-600">{meta.subtitle}</p>
+        </div>
+        <Link
+          href="/dashboard/listings/new"
+          className="rounded-lg bg-slate-950 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+        >
+          + Post a Listing
+        </Link>
+      </div>
+
+      <BoardExplorerClient
+        items={items}
+        categories={store.categories.filter((c) => c.isActive).map((c) => ({ slug: c.slug, name: c.name }))}
+      />
     </div>
   );
 }
