@@ -16,6 +16,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      WORKER_URL: http://worker:4001
     deploy:
       resources:
         limits:
@@ -25,8 +27,11 @@ services:
   worker:
     image: ghcr.io/${GITHUB_REPOSITORY:-ambrosetech/marketing-site}-worker:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      NODE_ENV: production
+      WORKER_PORT: 4001
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:?Set a strong WORKER_API_TOKEN in .env}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in .env}
     deploy:
       resources:
         limits:

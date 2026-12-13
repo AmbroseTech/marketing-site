@@ -32,7 +32,7 @@ export default function HomePage() {
             Get a clear report on site quality, an estimated value range, and where the project could grow next.
           </p>
           <div className="pt-2">{process.env.NODE_ENV === "production" ? <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">Live scanning is not available in this deployment yet.</p> : <ScanForm />}</div>
-          {process.env.NODE_ENV !== "production" && <p className="mx-auto max-w-xl text-xs leading-5 text-amber-200/80">Local preview reports use a sample page snapshot; live worker scans are not connected yet.</p>}
+          <p className="mx-auto max-w-xl text-xs leading-5 text-slate-400">Scans check the submitted public page and response headers. Browser rendering and multi-page crawling are not enabled yet.</p>
           <p className="mx-auto max-w-xl text-xs leading-5 text-slate-400">
             Reading a report is free. Verify ownership before listing a site, hiring, or buying a boost.
           </p>

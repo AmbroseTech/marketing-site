@@ -23,15 +23,15 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim() })
       });
-      const data = (await response.json()) as { site?: { slug: string }; error?: string };
+      const data = (await response.json()) as { scanId?: string; error?: string };
 
-      if (!response.ok || !data.site) {
+      if (!response.ok || !data.scanId) {
         setError(data.error || "We could not start this scan. Check the address and try again.");
         setLoading(false);
         return;
       }
 
-      router.push(`/report/${data.site.slug}`);
+      router.push(`/scan/${data.scanId}`);
     } catch {
       setError("Connection problem. Check your internet and try again.");
       setLoading(false);

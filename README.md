@@ -6,7 +6,7 @@ Site scanner, category ranking platform, founder marketplace (For Sale, Co-found
 
 Monorepo managed with `pnpm` workspaces:
 - `apps/web` — Next.js 15 App Router web app, public reports, leaderboards, boards, owner dashboard, and `/admin` command center.
-- `apps/worker` — Standalone passive scan worker service with SSRF protection and `/healthz`.
+- `apps/worker` — Passive scan worker with typed progress events, short-lived private streams, redirect-by-redirect SSRF checks, and `/healthz`.
 - `packages/scanner` — URL normalizer, SSRF guard, passive scan modules, weighted scorer, and top-20 fix ranker.
 - `packages/valuation` — Pure valuation & active-user range estimator with confidence levels and honest disclaimers.
 - `packages/ranking` — Pluggable TF-IDF category classifier and verified-first category ranking engine.
@@ -37,14 +37,22 @@ pnpm test:coverage
 pnpm dev
 ```
 
+In a second terminal, run the worker for live scans:
+
+```bash
+pnpm dev:worker
+```
+
 Or run the full stack with Docker:
 ```bash
 make up
 ```
-## Preview boundaries
+## Scan coverage and boundaries
 
 - Sample users, sites, rankings, listings, and payments are available only in development and tests. Production starts with empty data.
-- The web scan route currently uses a sample page snapshot; the live worker is not connected. Production scans are disabled until this is wired.
+- Scans fetch one public page, pin requests to the addresses that passed the SSRF check, validate each redirect, and run passive HTML and header checks. Browser rendering, screenshots, multi-page crawling, Lighthouse, and active tests are explicitly skipped.
+- The worker retains typed scan events in memory for up to 15 minutes, allowing the live page to reconnect and replay while the worker stays up. Durable event storage and finished-report replay are not connected yet.
+- Configure `WORKER_URL` and a strong `WORKER_API_TOKEN` in production. The token protects scan creation and cancellation; per-scan access uses a short-lived HTTP-only cookie.
 - Email sign-in and the Pesapal IPN handler are development simulators. Production requests are disabled until verified auth and server-side Pesapal status checks are connected.
 - The current app store is in-memory. Use a persistent database integration before storing production accounts, reports, or payment records.
 

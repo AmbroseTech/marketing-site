@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { createInstantScan, getStore } from "@/lib/store";
+import { getStore } from "@/lib/store";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -15,9 +15,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (isProduction) {
+  const workerUrl = process.env.WORKER_URL ?? (isProduction ? "" : "http://localhost:4001");
+  if (!workerUrl || (isProduction && !process.env.WORKER_API_TOKEN)) {
     return NextResponse.json(
-      { error: "Live scanning is not configured for this deployment yet." },
+      { error: "The live scanning service is not configured for this deployment yet." },
       { status: 503 }
     );
   }
@@ -29,10 +30,33 @@ export async function POST(request: Request) {
 
   try {
     const user = await getSessionUser();
-    const { scan, site } = createInstantScan(parsed.data.url, user?.email ?? "anonymous@visitor");
-    return NextResponse.json({ scan, site }, { status: 201 });
+    const upstream = await fetch(`${workerUrl.replace(/\/$/, "")}/scans`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(process.env.WORKER_API_TOKEN ? { Authorization: `Bearer ${process.env.WORKER_API_TOKEN}` } : {})
+      },
+      body: JSON.stringify({ url: parsed.data.url }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000)
+    });
+    const data = (await upstream.json().catch(() => null)) as { id?: string; accessToken?: string; error?: string } | null;
+    if (!upstream.ok || !data?.id || !data.accessToken) {
+      return NextResponse.json({ error: data?.error ?? "The scan worker could not start this scan." }, { status: upstream.status >= 500 ? 503 : 400 });
+    }
+    const response = NextResponse.json({ scanId: data.id }, { status: 201 });
+    response.cookies.set(`proofbase_scan_${data.id}`, data.accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: "lax",
+      path: `/api/scans/${data.id}`,
+      maxAge: 15 * 60
+    });
+    return response;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unable to scan URL.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const message = err instanceof Error && err.name === "TimeoutError"
+      ? "The scan worker is taking too long to respond. Please try again."
+      : "The scan worker is unavailable. Please try again shortly.";
+    return NextResponse.json({ error: message }, { status: 503 });
   }
 }

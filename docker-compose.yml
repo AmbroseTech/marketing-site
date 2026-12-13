@@ -54,6 +54,8 @@ services:
     environment:
       DATABASE_URL: postgresql://proofbase:proofbase@postgres:5432/proofbase?schema=public
       REDIS_URL: redis://redis:6379
+      WORKER_URL: http://worker:4001
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-local-only-scan-token-change-before-production}
     ports:
       - "3000:3000"
     depends_on:
@@ -66,15 +68,10 @@ services:
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.worker
-    env_file:
-      - .env.example
     environment:
-      REDIS_URL: redis://redis:6379
-    ports:
-      - "4001:4001"
-    depends_on:
-      redis:
-        condition: service_healthy
+      WORKER_PORT: 4001
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-local-only-scan-token-change-before-production}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
 
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
