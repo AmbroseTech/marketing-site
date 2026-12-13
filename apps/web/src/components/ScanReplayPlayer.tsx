@@ -31,6 +31,7 @@ export function ScanReplayPlayer({ events }: { events: StoredScanEvent[] }) {
   const visible = events.slice(0, cursor);
   const progress = events.length ? Math.round((cursor / events.length) * 100) : 0;
   const hasTerminalEvent = events.some((entry) => entry.event.type === "scan_done");
+  const currentScreenshot = [...visible].reverse().find((entry) => entry.event.type === "screenshot" && entry.event.imageUrl)?.event;
 
   return (
     <div className="rounded-2xl border border-cyan-400/20 bg-slate-950/70 p-5">
@@ -54,7 +55,8 @@ export function ScanReplayPlayer({ events }: { events: StoredScanEvent[] }) {
       {visible.length > 0 && <ol className="mt-4 max-h-72 space-y-2 overflow-y-auto rounded-xl border border-slate-800 bg-black/30 p-3 font-mono text-xs" aria-live="polite" aria-label="Scan replay events">
         {visible.slice(-16).map((entry) => <li key={entry.id} className="flex gap-2 text-slate-300"><span className="shrink-0 text-cyan-400">{new Date(entry.emittedAt).toLocaleTimeString()}</span><span>{describeReplayEvent(entry.event)}</span></li>)}
       </ol>}
-      <p className="mt-3 text-[11px] text-slate-500">Replay shows the passive checks observed during the scan. It does not include browser screenshots because rendering is not configured.</p>
+      {currentScreenshot?.type === "screenshot" && currentScreenshot.imageUrl && <figure className="mt-4"><figcaption className="mb-2 text-xs text-slate-400">Replay viewport: {currentScreenshot.viewport}px</figcaption><div className="relative mx-auto max-h-[32rem] max-w-sm overflow-hidden rounded-xl border border-slate-700"><img src={currentScreenshot.imageUrl} alt={`Scan replay at ${currentScreenshot.viewport} pixel viewport`} className="block h-auto w-full" loading="lazy"/><svg viewBox={`0 0 ${currentScreenshot.viewport} 800`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">{currentScreenshot.highlights?.map((item, index) => <g key={`${index}-${item.label}`}><rect x={item.x} y={item.y} width={item.width} height={item.height} fill="rgba(251,191,36,.14)" stroke="#fbbf24" strokeWidth="2"/><circle cx={Math.max(10, item.x + 9)} cy={Math.max(10, item.y + 9)} r="9" fill="#fbbf24"/><text x={Math.max(10, item.x + 9)} y={Math.max(10, item.y + 12)} textAnchor="middle" fill="#111827" fontSize="9" fontWeight="700">{index + 1}</text></g>)}</svg></div></figure>}
+      <p className="mt-3 text-[11px] text-slate-500">Replay shows the checks and screenshots saved during the scan. Images are stored separately from the event history.</p>
     </div>
   );
 }

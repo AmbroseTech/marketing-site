@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { appendScanReplayEvent, finishScanReplay, getScanReplayForJob, hasScanReplay } from "@/lib/scan-replay";
 import { formatSseEvent, readSseEvent } from "@/lib/scan-replay-codec";
+import { sanitizeScreenshotForReplay } from "@/lib/scan-screenshot-storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!upstream.body) return new Response(null, { status: 502 });
     const reader = upstream.body.getReader();
     const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
     let pending = "";
     let persistenceHealthy = replayEnabled;
     const forwarded = new ReadableStream<Uint8Array>({
@@ -38,7 +40,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           const { done, value } = await reader.read();
           if (done) {
             pending += decoder.decode();
-            if (pending.trim() && !(await persistFrames(pending, id))) persistenceHealthy = false;
+            if (pending.trim()) {
+              const transformed = await transformFrame(pending, id, replayEnabled);
+              if (replayEnabled && !transformed.persisted) persistenceHealthy = false;
+              controller.enqueue(encoder.encode(transformed.frame));
+            }
             if (replayEnabled && !persistenceHealthy) await finishScanReplay(id, "PERSIST_FAILED");
             controller.close();
             return;
@@ -46,14 +52,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           pending += decoder.decode(value, { stream: true });
           const frames = pending.split(/\r?\n\r?\n/);
           pending = frames.pop() ?? "";
-          if (replayEnabled) {
-            for (const frame of frames) {
-              if (!frame.includes("data:")) continue;
-              const stored = readSseEvent(frame);
-              if (!stored || !(await appendScanReplayEvent(id, stored))) persistenceHealthy = false;
-            }
+          const output: string[] = [];
+          for (const frame of frames) {
+            if (!frame.trim()) continue;
+            const transformed = await transformFrame(frame, id, replayEnabled);
+            if (replayEnabled && !transformed.persisted) persistenceHealthy = false;
+            output.push(transformed.frame);
           }
-          controller.enqueue(value);
+          if (output.length) controller.enqueue(encoder.encode(output.join("")));
         } catch (error) {
           controller.error(error);
           await reader.cancel(error).catch(() => undefined);
@@ -84,12 +90,10 @@ const sseHeaders = {
   "X-Accel-Buffering": "no"
 };
 
-async function persistFrames(frames: string, workerScanId: string): Promise<boolean> {
-  let healthy = true;
-  for (const frame of frames.split(/\r?\n\r?\n/)) {
-    if (!frame.includes("data:")) continue;
-    const event = readSseEvent(frame);
-    if (!event || !(await appendScanReplayEvent(workerScanId, event))) healthy = false;
-  }
-  return healthy;
+async function transformFrame(frame: string, workerScanId: string, replayEnabled: boolean): Promise<{ frame: string; persisted: boolean }> {
+  const stored = readSseEvent(frame);
+  if (!stored) return { frame: `${frame}\n\n`, persisted: true };
+  const safe = await sanitizeScreenshotForReplay(workerScanId, stored);
+  const persisted = !replayEnabled || await appendScanReplayEvent(workerScanId, safe);
+  return { frame: formatSseEvent(safe), persisted };
 }
