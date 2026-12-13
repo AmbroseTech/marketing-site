@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    name: Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Validate Prisma schema & generate client
+        env:
+          DATABASE_URL: postgresql://proofbase:proofbase@localhost:5432/proofbase?schema=public
+        run: |
+          pnpm db:validate
+          pnpm db:generate
+
+      - name: Typecheck & Lint
+        run: pnpm typecheck
+
+      - name: Run unit & integration tests with coverage
+        run: pnpm test:coverage
+
+      - name: Build web & worker apps
+        run: pnpm build
+
+  docker-build:
+    name: Verify Docker Images
+    runs-on: ubuntu-latest
+    needs: quality-and-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build web Docker image
+        run: docker build -f infra/docker/Dockerfile.web -t proofbase-web:ci .
+
+      - name: Build worker Docker image
+        run: docker build -f infra/docker/Dockerfile.worker -t proofbase-worker:ci .

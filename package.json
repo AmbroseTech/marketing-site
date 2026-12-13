@@ -1,0 +1,29 @@
+{
+  "name": "proofbase",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @proofbase/web dev",
+    "dev:worker": "pnpm --filter @proofbase/worker dev",
+    "build": "pnpm -r --filter './packages/*' build && pnpm --filter @proofbase/worker build && pnpm --filter @proofbase/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "db:generate": "pnpm --filter @proofbase/db db:generate",
+    "db:migrate": "pnpm --filter @proofbase/db db:migrate",
+    "db:seed": "pnpm --filter @proofbase/db db:seed",
+    "db:validate": "pnpm --filter @proofbase/db db:validate"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@vitest/coverage-v8": "^3.0.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}

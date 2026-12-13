@@ -1,0 +1,540 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SiteStatus {
+  ACTIVE
+  PAUSED
+  FLAGGED
+  ARCHIVED
+}
+
+enum ScanStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum FindingSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum VerificationMethod {
+  DNS_TXT
+  WELL_KNOWN_FILE
+  META_TAG
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  EXPIRED
+}
+
+enum ListingType {
+  SALE
+  COFOUNDER
+  HIRING
+}
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  EXPIRED
+  SOLD
+  CLOSED
+}
+
+enum ApplicationStatus {
+  NEW
+  SHORTLISTED
+  INTERVIEW
+  REJECTED
+  ACCEPTED
+}
+
+enum OfferStatus {
+  PENDING
+  COUNTERED
+  ACCEPTED
+  DECLINED
+  IN_ESCROW
+  HANDOVER
+  SOLD
+}
+
+enum BoostStatus {
+  PENDING
+  ACTIVE
+  PAUSED
+  COMPLETED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum AbuseReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String         @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole       @default(USER)
+  country       String?
+  xHandle       String?        @map("x_handle")
+  bio           String?
+  publicProfile Boolean        @default(true) @map("public_profile")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  deletedAt     DateTime?      @map("deleted_at")
+
+  accounts      Account[]
+  sessions      Session[]
+  sites         Site[]
+  applications  Application[]
+  offers        Offer[]
+  payments      Payment[]
+  subscriptions Subscription[]
+  abuseReports  AbuseReport[]  @relation("Reporter")
+  auditLogs     AuditLog[]     @relation("Actor")
+  notifications Notification[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Site {
+  id           String     @id @default(cuid())
+  ownerId      String?    @map("owner_id")
+  url          String
+  domain       String     @unique
+  slug         String     @unique
+  title        String
+  status       SiteStatus @default(ACTIVE)
+  verifiedAt   DateTime?  @map("verified_at")
+  latestScanId String?    @map("latest_scan_id")
+  isDemo       Boolean    @default(false) @map("is_demo")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+
+  owner            User?             @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  scans            Scan[]
+  verifications    Verification[]
+  categories       SiteCategory[]
+  rankingSnapshots RankingSnapshot[]
+  listings         Listing[]
+  boosts           Boost[]
+  subscriptions    Subscription[]
+  analyticsEvents  AnalyticsEvent[]
+  uptimeChecks     UptimeCheck[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([verifiedAt])
+  @@index([createdAt])
+}
+
+model Scan {
+  id              String     @id @default(cuid())
+  siteId          String     @map("site_id")
+  sessionCookieId String?    @map("session_cookie_id")
+  status          ScanStatus @default(QUEUED)
+  stage           String     @default("queued")
+  progress        Int        @default(0)
+  startedAt       DateTime?  @map("started_at")
+  finishedAt      DateTime?  @map("finished_at")
+  overallScore    Int?       @map("overall_score")
+  moduleScores    Json?      @map("module_scores")
+  valuation       Json?
+  estUsers        Json?      @map("est_users")
+  crawlPages      Int        @default(0) @map("crawl_pages")
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  site     Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  findings Finding[]
+
+  @@index([siteId])
+  @@index([status])
+  @@index([sessionCookieId])
+  @@index([createdAt])
+}
+
+model Finding {
+  id               String          @id @default(cuid())
+  scanId           String          @map("scan_id")
+  module           String
+  severity         FindingSeverity
+  title            String
+  explanation      String
+  fix              String
+  evidence         Json?
+  priorityRank     Int             @default(99) @map("priority_rank")
+  resolvedInScanId String?         @map("resolved_in_scan_id")
+
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
+  @@index([severity])
+}
+
+model Verification {
+  id            String             @id @default(cuid())
+  siteId        String             @map("site_id")
+  method        VerificationMethod
+  token         String
+  status        VerificationStatus @default(PENDING)
+  lastCheckedAt DateTime?          @map("last_checked_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@index([status])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  sites            SiteCategory[]
+  rankingSnapshots RankingSnapshot[]
+
+  @@index([slug])
+}
+
+model SiteCategory {
+  siteId        String  @map("site_id")
+  categoryId    String  @map("category_id")
+  confidence    Float   @default(0.5)
+  ownerOverride Boolean @default(false) @map("owner_override")
+
+  site     Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([siteId, categoryId])
+  @@index([categoryId])
+}
+
+model RankingSnapshot {
+  id         String   @id @default(cuid())
+  siteId     String   @map("site_id")
+  categoryId String   @map("category_id")
+  score      Float
+  rank       Int
+  percentile Float
+  date       DateTime @default(now())
+
+  site     Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@index([categoryId, date])
+}
+
+model Listing {
+  id          String        @id @default(cuid())
+  siteId      String        @map("site_id")
+  type        ListingType
+  status      ListingStatus @default(ACTIVE)
+  title       String
+  description String
+  askingPrice Int?          @map("asking_price")
+  currency    String        @default("USD")
+  equityRange String?       @map("equity_range")
+  payRange    String?       @map("pay_range")
+  expiresAt   DateTime      @map("expires_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  deletedAt   DateTime?     @map("deleted_at")
+
+  site         Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  questions    ListingQuestion[]
+  applications Application[]
+  offers       Offer[]
+
+  @@index([siteId])
+  @@index([type, status])
+  @@index([expiresAt])
+}
+
+model ListingQuestion {
+  id        String  @id @default(cuid())
+  listingId String  @map("listing_id")
+  text      String
+  required  Boolean @default(true)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model Application {
+  id          String            @id @default(cuid())
+  listingId   String            @map("listing_id")
+  applicantId String            @map("applicant_id")
+  answers     Json
+  status      ApplicationStatus @default(NEW)
+  ownerNotes  String?           @map("owner_notes")
+  fitScore    Int?              @map("fit_score")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  applicant User    @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([applicantId])
+  @@index([status])
+}
+
+model Offer {
+  id            String      @id @default(cuid())
+  listingId     String      @map("listing_id")
+  buyerId       String      @map("buyer_id")
+  amount        Int
+  message       String
+  status        OfferStatus @default(PENDING)
+  counterAmount Int?        @map("counter_amount")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyer   User    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([buyerId])
+  @@index([status])
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  threadId    String    @map("thread_id")
+  senderId    String    @map("sender_id")
+  recipientId String    @map("recipient_id")
+  body        String
+  channel     String    @default("inbox")
+  readAt      DateTime? @map("read_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([threadId])
+  @@index([recipientId, readAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  title     String
+  body      String
+  channel   String    @default("in_app")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model BoostTier {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  minUsd         Int      @map("min_usd")
+  maxUsd         Int      @map("max_usd")
+  durationDays   Int      @map("duration_days")
+  rotationWeight Int      @map("rotation_weight")
+  placements     String
+  isActive       Boolean  @default(true) @map("is_active")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+}
+
+model Boost {
+  id        String      @id @default(cuid())
+  siteId    String      @map("site_id")
+  amountUsd Int         @map("amount_usd")
+  tier      String
+  startsAt  DateTime    @map("starts_at")
+  endsAt    DateTime    @map("ends_at")
+  status    BoostStatus @default(PENDING)
+  paymentId String?     @map("payment_id")
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  site    Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([siteId])
+  @@index([status, endsAt])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String        @map("user_id")
+  provider          String        @default("pesapal")
+  merchantReference String        @unique @map("merchant_reference")
+  trackingId        String?       @map("tracking_id")
+  amount            Float
+  currency          String        @default("USD")
+  status            PaymentStatus @default(PENDING)
+  raw               Json?
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  boosts Boost[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Subscription {
+  id       String   @id @default(cuid())
+  userId   String   @map("user_id")
+  siteId   String   @map("site_id")
+  plan     String
+  status   String   @default("active")
+  renewsAt DateTime @map("renews_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([siteId])
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  siteId      String   @map("site_id")
+  type        String
+  visitorHash String   @map("visitor_hash")
+  path        String
+  ts          DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, ts])
+}
+
+model UptimeCheck {
+  id         String   @id @default(cuid())
+  siteId     String   @map("site_id")
+  ts         DateTime @default(now())
+  statusCode Int      @map("status_code")
+  latencyMs  Int      @map("latency_ms")
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, ts])
+}
+
+model AbuseReport {
+  id         String            @id @default(cuid())
+  reporterId String?           @map("reporter_id")
+  targetType String            @map("target_type")
+  targetId   String            @map("target_id")
+  reason     String
+  status     AbuseReportStatus @default(OPEN)
+  resolution String?
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  reporter User? @relation("Reporter", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id       String   @id @default(cuid())
+  actorId  String?  @map("actor_id")
+  action   String
+  target   String
+  metadata Json?
+  ts       DateTime @default(now())
+
+  actor User? @relation("Actor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([ts])
+}
+
+model FeatureFlag {
+  key         String   @id
+  label       String
+  description String
+  enabled     Boolean  @default(false)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+}
