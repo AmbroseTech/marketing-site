@@ -25,7 +25,7 @@ export function BoostSliderCard({ tiers, ugxRate }: { tiers: Tier[]; ugxRate: nu
         <div>
           <h2 className="text-lg font-semibold text-white">Boost Visibility (Pesapal)</h2>
           <p className="text-xs text-slate-400">
-            Featured slots only — never changes organic rank. Cards &amp; MTN/Airtel Mobile Money.
+            Featured slots only — never changes organic rank. Pesapal remains the payment provider.
           </p>
         </div>
         <StatusPill label={`${activeTier.name} Tier`} tone="violet" />

@@ -3,12 +3,20 @@ import { z } from "zod";
 import { isAdminEmail, SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 import { appendAuditLog, getStore } from "@/lib/store";
 
+const isProduction = process.env.NODE_ENV === "production";
+
 const LoginSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1).max(80).optional()
 });
 
 export async function POST(request: Request) {
+  if (isProduction) {
+    return NextResponse.json(
+      { error: "Sign-in is not configured for this deployment yet." },
+      { status: 503 }
+    );
+  }
   const body = await request.json().catch(() => null);
   const parsed = LoginSchema.safeParse(body);
   if (!parsed.success) {
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isProduction,
     path: "/",
     maxAge: 60 * 60 * 24 * 7
   });

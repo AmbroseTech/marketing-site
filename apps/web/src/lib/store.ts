@@ -206,7 +206,8 @@ interface PlatformState {
 
 const classifier = new KeywordTfIdfClassifier();
 
-function buildInitialState(): PlatformState {
+export function buildInitialState(options: { includeDemoData?: boolean } = {}): PlatformState {
+  const includeDemoData = options.includeDemoData ?? process.env.NODE_ENV !== "production";
   const now = Date.now();
   const hoursAgo = (h: number) => new Date(now - h * 3600_000).toISOString();
   const daysAgo = (d: number) => new Date(now - d * 86400_000).toISOString();
@@ -361,6 +362,23 @@ function buildInitialState(): PlatformState {
     }
   ];
 
+  if (!includeDemoData) {
+    return {
+      users: [],
+      categories,
+      boostTiers,
+      featureFlags,
+      sites: [],
+      scans: [],
+      listings: [],
+      offers: [],
+      applications: [],
+      boosts: [],
+      payments: [],
+      abuseReports: [],
+      auditLogs: []
+    };
+  }
   const seedSpecs: Array<{
     domain: string;
     title: string;

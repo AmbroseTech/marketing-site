@@ -11,7 +11,7 @@ Monorepo managed with `pnpm` workspaces:
 - `packages/valuation` — Pure valuation & active-user range estimator with confidence levels and honest disclaimers.
 - `packages/ranking` — Pluggable TF-IDF category classifier and verified-first category ranking engine.
 - `packages/db` — Prisma PostgreSQL schema (all core entities + audit logs + feature flags) and seed script.
-- `packages/ui` — Shared 2070 glassmorphism UI components (`GlassCard`, `ScoreRing`, `StatusPill`).
+- `packages/ui` — Shared glassmorphism UI components, including the deferred, preference-aware WebGL wave field (`GlassCard`, `ScoreRing`, `StatusPill`, `WaveField`).
 - `infra/` — Multi-stage non-root Dockerfiles and Compose stacks.
 
 ## Admin Dashboard (`/admin`)
@@ -32,6 +32,7 @@ Monorepo managed with `pnpm` workspaces:
 ```bash
 cp .env.example .env
 pnpm install
+pnpm db:generate
 pnpm test:coverage
 pnpm dev
 ```
@@ -40,3 +41,14 @@ Or run the full stack with Docker:
 ```bash
 make up
 ```
+## Preview boundaries
+
+- Sample users, sites, rankings, listings, and payments are available only in development and tests. Production starts with empty data.
+- The web scan route currently uses a sample page snapshot; the live worker is not connected. Production scans are disabled until this is wired.
+- Email sign-in and the Pesapal IPN handler are development simulators. Production requests are disabled until verified auth and server-side Pesapal status checks are connected.
+- The current app store is in-memory. Use a persistent database integration before storing production accounts, reports, or payment records.
+
+## UI and legal previews
+
+- Visit `/effects` to preview the background waves. The footer Effects control saves High, Low, or Off in local storage; Auto follows device and motion preferences. `proofbase:ripple` is the event for scan, message, and boost moments.
+- `/terms` and `/privacy` are plain-language drafts for legal review. Pesapal is named as processor for Proofbase's own fees. User-to-user sale funds remain outside Proofbase.

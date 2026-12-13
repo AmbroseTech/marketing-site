@@ -11,7 +11,15 @@ const PesapalIpnSchema = z.object({
   verifiedStatus: z.enum(["COMPLETED", "PENDING", "FAILED"])
 });
 
+const isProduction = process.env.NODE_ENV === "production";
+
 export async function POST(request: Request) {
+  if (isProduction) {
+    return NextResponse.json(
+      { error: "Pesapal transaction status verification is not configured for this deployment." },
+      { status: 503 }
+    );
+  }
   const body = await request.json().catch(() => null);
   const parsed = PesapalIpnSchema.safeParse(body);
   if (!parsed.success) {
