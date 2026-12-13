@@ -38,28 +38,28 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md py-12">
       <GlassCard className="p-8 space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-white">Sign in to Proofbase</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Admin access is automatically granted to <span className="font-mono text-cyan-300">ambroseabaasa1@gmail.com</span>.
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">Sign in to Proofbase</h1>
+          <p className="mt-1 text-xs font-medium text-slate-600">
+            Admin access is automatically granted to <span className="font-mono font-bold text-slate-950">ambroseabaasa1@gmail.com</span>.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block text-xs">
-            <span className="text-slate-300">Email Address</span>
+            <span className="font-bold text-slate-800">Email Address</span>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-cyan-400"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 outline-none focus:border-slate-950"
             />
           </label>
-          {error && <p className="text-xs text-rose-400">{error}</p>}
+          {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 py-2.5 text-sm font-semibold text-slate-950 transition hover:opacity-95 disabled:opacity-60"
+            className="w-full rounded-lg bg-slate-950 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
           >
             {loading ? "Signing in..." : "Continue"}
           </button>

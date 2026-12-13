@@ -1,7 +1,22 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap"
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-jetbrains-mono",
+  display: "swap"
+});
 
 export const metadata: Metadata = {
   title: `${process.env.NEXT_PUBLIC_APP_NAME || "Proofbase"} — Site Scanner, Rankings & Marketplace`,
@@ -11,11 +26,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
         <Navbar />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
-        <footer className="mt-16 border-t border-slate-800/80 py-8 text-center text-xs text-slate-400">
+        <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-center text-xs font-medium text-slate-500">
           <p>
             Proofbase · Trust is the product. Passive scans only on unverified sites. Money never changes organic rank.
           </p>

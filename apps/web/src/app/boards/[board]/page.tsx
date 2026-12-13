@@ -35,8 +35,8 @@ export default async function BoardPage({ params }: { params: Promise<{ board: s
     <div className="space-y-6">
       <div>
         <StatusPill label={`${meta.type} BOARD`} tone="cyan" />
-        <h1 className="mt-2 text-3xl font-bold text-white">{meta.title}</h1>
-        <p className="mt-1 text-sm text-slate-400">{meta.subtitle}</p>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{meta.title}</h1>
+        <p className="mt-1 text-sm font-medium text-slate-600">{meta.subtitle}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -45,19 +45,19 @@ export default async function BoardPage({ params }: { params: Promise<{ board: s
           return (
             <GlassCard key={item.id} className="p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs text-cyan-300">{item.domain}</span>
+                <span className="font-mono text-xs font-bold text-slate-700">{item.domain}</span>
                 <StatusPill label="Verified Owner" tone="emerald" />
               </div>
-              <h2 className="text-lg font-semibold text-white">{item.title}</h2>
-              <p className="text-xs text-slate-300">{item.description}</p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs">
-                <span className="font-mono text-sm font-bold text-emerald-300">
+              <h2 className="text-lg font-extrabold text-slate-950">{item.title}</h2>
+              <p className="text-xs font-medium text-slate-600">{item.description}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                <span className="font-mono text-sm font-extrabold text-emerald-700">
                   {item.askingPriceUsd
                     ? `Asking $${item.askingPriceUsd.toLocaleString()}`
                     : item.equityRange || item.payRange}
                 </span>
                 {site && (
-                  <Link href={`/report/${site.slug}`} className="text-cyan-300 hover:underline">
+                  <Link href={`/report/${site.slug}`} className="font-bold text-slate-950 underline hover:text-slate-700">
                     View Report (Score {site.overallScore}) →
                   </Link>
                 )}
