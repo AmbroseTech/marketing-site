@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./scan-events": "./src/scan-events.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

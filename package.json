@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @proofbase/web dev",
     "dev:worker": "pnpm --filter @proofbase/worker dev",
-    "build": "pnpm -r --filter './packages/*' build && pnpm --filter @proofbase/worker build && pnpm --filter @proofbase/web build",
+    "build": "pnpm --filter @proofbase/db build && pnpm --filter @proofbase/ranking build && pnpm --filter @proofbase/scanner build && pnpm --filter @proofbase/ui build && pnpm --filter @proofbase/valuation build && pnpm --filter @proofbase/worker build && pnpm --filter @proofbase/web build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",

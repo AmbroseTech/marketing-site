@@ -180,6 +180,17 @@ export interface FeatureFlagRecord {
   label: string;
   description: string;
   enabled: boolean;
+  mode: "OFF" | "ON" | "ADMINS_ONLY" | "ALLOWLIST";
+  allowlistEmails: string[];
+  comingSoon: boolean;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface FeatureInterestRecord {
+  flagKey: string;
+  email: string;
+  createdAt: string;
 }
 
 export const EXCHANGE_RATES = {
@@ -193,6 +204,7 @@ interface PlatformState {
   categories: CategoryRecord[];
   boostTiers: BoostTierRecord[];
   featureFlags: FeatureFlagRecord[];
+  featureInterests: FeatureInterestRecord[];
   sites: SiteRecord[];
   scans: ScanRecord[];
   listings: ListingRecord[];
@@ -206,7 +218,8 @@ interface PlatformState {
 
 const classifier = new KeywordTfIdfClassifier();
 
-function buildInitialState(): PlatformState {
+export function buildInitialState(options: { includeDemoData?: boolean } = {}): PlatformState {
+  const includeDemoData = options.includeDemoData ?? process.env.NODE_ENV !== "production";
   const now = Date.now();
   const hoursAgo = (h: number) => new Date(now - h * 3600_000).toISOString();
   const daysAgo = (d: number) => new Date(now - d * 86400_000).toISOString();
@@ -358,9 +371,40 @@ function buildInitialState(): PlatformState {
       label: "Active OWASP ZAP Scans",
       description: "Consent-gated active security testing for verified sites only.",
       enabled: false
-    }
-  ];
+    },
+    { key: "chat", label: "Chat", description: "Messaging between users connected through an application, offer, or listing.", enabled: false },
+    { key: "chat_attachments", label: "Chat attachments", description: "File attachments and previews in chat. Requires Chat.", enabled: false },
+    { key: "chat_voice_notes", label: "Chat voice notes", description: "Recording and playback of voice notes. Requires Chat.", enabled: false },
+    { key: "calls_audio", label: "Audio calls", description: "One-to-one audio calls. Requires Chat.", enabled: false },
+    { key: "calls_video", label: "Video calls", description: "One-to-one video calls and screen share. Requires Audio calls.", enabled: false },
+    { key: "push_notifications", label: "Push notifications", description: "Web Push for messages and calls. Requires Chat.", enabled: false }
+  ].map((flag) => ({
+    ...flag,
+    mode: flag.enabled ? "ON" as const : "OFF" as const,
+    allowlistEmails: [],
+    comingSoon: false,
+    updatedBy: "system",
+    updatedAt: new Date(now).toISOString()
+  }));
 
+  if (!includeDemoData) {
+    return {
+      users: [],
+      categories,
+      boostTiers,
+      featureFlags,
+      featureInterests: [],
+      sites: [],
+      scans: [],
+      listings: [],
+      offers: [],
+      applications: [],
+      boosts: [],
+      payments: [],
+      abuseReports: [],
+      auditLogs: []
+    };
+  }
   const seedSpecs: Array<{
     domain: string;
     title: string;
@@ -888,6 +932,7 @@ function buildInitialState(): PlatformState {
     categories,
     boostTiers,
     featureFlags,
+    featureInterests: [],
     sites,
     scans,
     listings,

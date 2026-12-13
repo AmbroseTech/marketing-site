@@ -1,69 +1,82 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GlassCard } from "@proofbase/ui";
 
+const demoSignInEnabled = process.env.NODE_ENV !== "production";
+
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("ambroseabaasa1@gmail.com");
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/auth/login", {
+      const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })
       });
-      const data = (await res.json()) as { user?: { role: string }; error?: string };
-      if (!res.ok) {
-        setError(data.error || "Sign-in failed.");
+      const data = (await response.json()) as { user?: { role: string }; error?: string };
+      if (!response.ok) {
+        setError(data.error || "Sign-in failed. Please try again.");
         setLoading(false);
         return;
       }
       router.push(data.user?.role === "ADMIN" ? "/admin" : "/dashboard");
       router.refresh();
     } catch {
-      setError("Network error.");
+      setError("Connection problem. Check your internet and try again.");
       setLoading(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-md py-12">
-      <GlassCard className="p-8 space-y-5">
+    <div className="mx-auto max-w-md py-8 sm:py-12">
+      <GlassCard className="space-y-5 p-6 sm:p-8">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">Sign in to Proofbase</h1>
-          <p className="mt-1 text-xs font-medium text-slate-600">
-            Admin access is automatically granted to <span className="font-mono font-bold text-slate-950">ambroseabaasa1@gmail.com</span>.
+          <h1 className="text-2xl font-bold text-white">Sign in to your workspace</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            {demoSignInEnabled
+              ? "This development preview uses demo email sign-in. Google and verified email links are not connected yet."
+              : "Sign-in is not available in this deployment yet. You can still scan sites and read public reports."}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block text-xs">
-            <span className="font-bold text-slate-800">Email Address</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 outline-none focus:border-slate-950"
-            />
-          </label>
-          {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-slate-950 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            {loading ? "Signing in..." : "Continue"}
-          </button>
-        </form>
+        {demoSignInEnabled ? (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block text-sm">
+              <span className="text-slate-300">Email address</span>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                className="mt-1.5 min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              />
+            </label>
+            {error && <p role="alert" aria-live="polite" className="text-sm text-rose-300">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-12 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:opacity-60"
+            >
+              {loading ? "Signing in..." : "Continue with demo sign-in"}
+            </button>
+          </form>
+        ) : (
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-xl border border-cyan-400/30 px-4 py-2.5 text-sm font-medium text-cyan-200 hover:bg-cyan-500/10">
+            Return to home
+          </Link>
+        )}
       </GlassCard>
     </div>
   );

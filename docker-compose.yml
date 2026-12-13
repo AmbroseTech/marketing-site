@@ -14,6 +14,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - data
 
   redis:
     image: redis:7.4-alpine
@@ -26,24 +28,41 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - data
 
-  minio:
-    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+  objectstore:
+    image: chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: server -dir=/data -s3 -s3.port=9000 -ip.bind=0.0.0.0
     ports:
       - "9000:9000"
-      - "9001:9001"
     volumes:
-      - miniodata:/data
-
+      - s3data:/data
+    networks:
+      - data
   mailpit:
     image: axllent/mailpit:v1.22.3
     ports:
       - "1025:1025"
       - "8025:8025"
+    networks:
+      - data
+
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql://proofbase:proofbase@postgres:5432/proofbase?schema=public
+    command: ["pnpm", "--filter", "@proofbase/db", "db:migrate:deploy"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
 
   web:
     build:
@@ -54,6 +73,15 @@ services:
     environment:
       DATABASE_URL: postgresql://proofbase:proofbase@postgres:5432/proofbase?schema=public
       REDIS_URL: redis://redis:6379
+      WORKER_URL: http://worker:4001
+      NODE_ENV: production
+      S3_ENDPOINT: http://objectstore:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: proofbase-assets
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     ports:
       - "3000:3000"
     depends_on:
@@ -61,20 +89,26 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      objectstore:
+        condition: service_started
+    networks:
+      - edge
+      - data
 
   worker:
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.worker
-    env_file:
-      - .env.example
+    init: true
+    shm_size: 1gb
     environment:
-      REDIS_URL: redis://redis:6379
-    ports:
-      - "4001:4001"
-    depends_on:
-      redis:
-        condition: service_healthy
+      WORKER_PORT: 4001
+      CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    networks:
+      - edge
 
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
@@ -83,7 +117,12 @@ services:
     ports:
       - "8080:8080"
 
+networks:
+  edge:
+  data:
+    internal: true
+
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  s3data:

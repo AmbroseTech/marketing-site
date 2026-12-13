@@ -11,11 +11,29 @@ services:
     depends_on:
       - web
 
+  migrate:
+    image: ghcr.io/${GITHUB_REPOSITORY:-ambrosetech/marketing-site}-web:${IMAGE_TAG:-latest}
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-proofbase}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-proofbase}?schema=public"
+    command: ["pnpm", "--filter", "@proofbase/db", "db:migrate:deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     image: ghcr.io/${GITHUB_REPOSITORY:-ambrosetech/marketing-site}-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      WORKER_URL: http://worker:4001
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-proofbase}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-proofbase}?schema=public"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     deploy:
       resources:
         limits:
@@ -25,8 +43,10 @@ services:
   worker:
     image: ghcr.io/${GITHUB_REPOSITORY:-ambrosetech/marketing-site}-worker:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      NODE_ENV: production
+      WORKER_PORT: 4001
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in .env}
     deploy:
       resources:
         limits:

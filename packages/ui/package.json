@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./illustrations": "./src/illustrations.tsx",
+    "./slideshow": "./src/slideshow.tsx",
+    "./wave-field": "./src/wave-field.tsx",
+    "./effects-toggle": "./src/effects-toggle.tsx"
   },
   "scripts": {
     "build": "tsc --noEmit",
@@ -18,5 +22,9 @@
     "@types/react": "^19.0.8",
     "react": "^19.0.0",
     "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "embla-carousel-autoplay": "8.6.0",
+    "embla-carousel-react": "8.6.0"
   }
 }

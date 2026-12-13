@@ -2,121 +2,95 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
-
-const LIVE_STAGES = [
-  "Resolving DNS & checking SSRF safety rules...",
-  "Fetching live HTML & security headers as ProofbaseBot/1.0...",
-  "Analyzing performance, SEO, accessibility & tech stack...",
-  "Computing valuation range & category rank..."
-];
+import { ArrowRight, Loader2, Radar } from "lucide-react";
 
 export function ScanForm({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [stageIdx, setStageIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!url.trim()) return;
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!url.trim() || loading) return;
+
     setLoading(true);
-    setStageIdx(0);
     setError(null);
 
-    const timer = setInterval(() => {
-      setStageIdx((prev) => (prev < LIVE_STAGES.length - 1 ? prev + 1 : prev));
-    }, 650);
-
     try {
-      const res = await fetch("/api/scans", {
+      const response = await fetch("/api/scans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim() })
       });
-      const data = (await res.json()) as {
-        scan?: { id: string };
-        site?: { slug: string };
-        error?: string;
-      };
-      clearInterval(timer);
-      if (!res.ok || !data.site) {
-        setError(data.error || "Scan failed.");
+      const data = (await response.json()) as { scanId?: string; error?: string };
+
+      if (!response.ok || !data.scanId) {
+        setError(data.error || "We could not start this scan. Check the address and try again.");
         setLoading(false);
         return;
       }
-      router.push(data.scan ? `/scan/${data.scan.id}` : `/report/${data.site.slug}`);
+
+      router.push(`/scan/${data.scanId}`);
     } catch {
-      clearInterval(timer);
-      setError("Network error while scanning website.");
+      setError("Connection problem. Check your internet and try again.");
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full">
+    <form onSubmit={handleSubmit} className="w-full" aria-busy={loading}>
       <div
-        className={`flex flex-col gap-2 rounded-xl border border-slate-300 bg-white p-1.5 shadow-sm focus-within:border-slate-950 sm:flex-row sm:items-center ${
-          compact ? "max-w-xl" : "max-w-2xl mx-auto"
+        className={`mx-auto flex w-full flex-col gap-2 rounded-2xl border border-cyan-400/30 bg-slate-950/90 p-2 shadow-[0_0_40px_rgba(34,211,238,0.12)] sm:flex-row sm:items-center ${
+          compact ? "max-w-xl" : "max-w-2xl"
         }`}
       >
-        <div className="flex flex-1 items-center gap-2.5 px-3">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 px-3">
+          <Radar className="h-5 w-5 shrink-0 text-cyan-400" aria-hidden="true" />
           <input
+            id={compact ? "compact-scan-url" : "scan-url"}
             type="text"
+            inputMode="url"
+            autoComplete="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="Paste any live website URL (e.g. https://example.com)"
-            aria-label="Website URL to scan"
-            className="w-full bg-transparent py-2.5 text-sm font-medium text-slate-950 placeholder-slate-400 outline-none sm:text-base"
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="Paste a website address"
+            aria-label="Website address to scan"
+            aria-describedby={error ? "scan-error" : "scan-help"}
+            aria-invalid={Boolean(error)}
+            className="w-full min-w-0 bg-transparent py-3 text-sm text-white placeholder-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:text-base"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:cursor-wait disabled:opacity-60"
         >
           {loading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Scanning...
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Starting scan...
             </>
           ) : (
             <>
-              Scan Free
-              <ArrowRight className="h-4 w-4" />
+              Scan free
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>
       </div>
-
-      {loading && (
-        <div
-          className={`mt-3 rounded-xl border border-slate-200 bg-white p-3.5 text-left ${
-            compact ? "max-w-xl" : "max-w-2xl mx-auto"
-          }`}
-        >
-          <div className="space-y-1.5">
-            {LIVE_STAGES.map((stage, i) => (
-              <div key={stage} className="flex items-center gap-2 text-xs">
-                {i < stageIdx ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                ) : i === stageIdx ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-900" />
-                ) : (
-                  <span className="h-3.5 w-3.5 rounded-full border border-slate-300" />
-                )}
-                <span className={i <= stageIdx ? "font-bold text-slate-900" : "font-medium text-slate-400"}>
-                  {stage}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+      <p id="scan-help" className="mt-2 text-center text-xs text-slate-400">
+        Enter a domain or full link. No account is needed to read a report.
+      </p>
+      {error && (
+        <p id="scan-error" role="alert" aria-live="polite" className="mt-2 text-center text-sm text-rose-300">
+          {error}
+        </p>
       )}
-
-      {error && <p className="mt-2 text-center text-xs font-bold text-rose-600">{error}</p>}
     </form>
   );
 }

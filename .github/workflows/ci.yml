@@ -12,6 +12,20 @@ jobs:
   quality-and-tests:
     name: Lint, Typecheck, Tests & Build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.8-alpine
+        env:
+          POSTGRES_USER: proofbase
+          POSTGRES_PASSWORD: proofbase
+          POSTGRES_DB: proofbase
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U proofbase"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +45,7 @@ jobs:
         run: |
           pnpm db:validate
           pnpm db:generate
+          pnpm --filter @proofbase/db db:migrate:deploy
 
       - name: Typecheck & Lint
         run: pnpm typecheck

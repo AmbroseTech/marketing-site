@@ -11,9 +11,10 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@proofbase/ranking": "workspace:*",
     "@proofbase/scanner": "workspace:*",
     "@proofbase/valuation": "workspace:*",
-    "@proofbase/ranking": "workspace:*"
+    "playwright-core": "1.66.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
