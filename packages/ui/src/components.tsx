@@ -21,15 +21,18 @@ export function StatusPill({
   tone = "neutral"
 }: {
   label: string;
-  tone?: "cyan" | "emerald" | "amber" | "rose" | "violet" | "neutral";
+  tone?: "cyan" | "sky" | "emerald" | "amber" | "rose" | "violet" | "indigo" | "neutral" | "slate";
 }) {
   const styles: Record<string, string> = {
     cyan: "bg-sky-50 text-sky-800 border-sky-200",
+    sky: "bg-sky-50 text-sky-800 border-sky-200",
     emerald: "bg-emerald-50 text-emerald-800 border-emerald-200",
     amber: "bg-amber-50 text-amber-800 border-amber-200",
     rose: "bg-rose-50 text-rose-800 border-rose-200",
     violet: "bg-indigo-50 text-indigo-800 border-indigo-200",
-    neutral: "bg-slate-100 text-slate-700 border-slate-200"
+    indigo: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    neutral: "bg-slate-100 text-slate-700 border-slate-200",
+    slate: "bg-slate-100 text-slate-700 border-slate-200"
   };
 
   return (

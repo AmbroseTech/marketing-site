@@ -1074,6 +1074,242 @@ export function resolveBoostTier(amountUsd: number): BoostTierRecord {
   return found ?? store.boostTiers[0]!;
 }
 
+export function getVerificationToken(siteId: string): string {
+  return crypto.createHash("sha256").update(`proofbase-verify:${siteId}`).digest("hex").slice(0, 20);
+}
+
+export function verifySiteOwnership(input: {
+  siteId: string;
+  method: "DNS_TXT" | "WELL_KNOWN_FILE" | "META_TAG";
+  actorEmail: string;
+}): SiteRecord | null {
+  const store = getStore();
+  const site = store.sites.find((s) => s.id === input.siteId || s.slug === input.siteId);
+  if (!site) return null;
+
+  site.verifiedAt = new Date().toISOString();
+  site.status = "ACTIVE";
+  appendAuditLog(
+    input.actorEmail,
+    "site.verified",
+    site.domain,
+    `Verified ownership via ${input.method}. Verification re-checked every 30 days.`
+  );
+  return site;
+}
+
+export function createOffer(input: {
+  listingId: string;
+  buyerEmail: string;
+  amountUsd: number;
+  message: string;
+}): OfferRecord | null {
+  const store = getStore();
+  const listing = store.listings.find((l) => l.id === input.listingId);
+  if (!listing || listing.type !== "SALE") return null;
+
+  const offer: OfferRecord = {
+    id: `off-${crypto.randomBytes(4).toString("hex")}`,
+    listingId: listing.id,
+    domain: listing.domain,
+    buyerEmail: input.buyerEmail,
+    amountUsd: Math.max(100, Math.round(input.amountUsd)),
+    status: "PENDING",
+    message: input.message.trim(),
+    createdAt: new Date().toISOString()
+  };
+
+  store.offers.unshift(offer);
+  listing.offersCount += 1;
+  if (listing.dealStage === "Listed") {
+    listing.dealStage = "Offer made";
+  }
+  appendAuditLog(
+    input.buyerEmail,
+    "offer.created",
+    listing.domain,
+    `Submitted $${offer.amountUsd.toLocaleString()} offer on ${listing.title}.`
+  );
+  return offer;
+}
+
+export function updateOfferStatus(input: {
+  offerId: string;
+  status: OfferRecord["status"];
+  actorEmail: string;
+}): OfferRecord | null {
+  const store = getStore();
+  const offer = store.offers.find((o) => o.id === input.offerId);
+  if (!offer) return null;
+
+  offer.status = input.status;
+  const listing = store.listings.find((l) => l.id === offer.listingId);
+  if (listing) {
+    if (input.status === "ACCEPTED") listing.dealStage = "Negotiating";
+    if (input.status === "IN_ESCROW") listing.dealStage = "In third-party escrow";
+  }
+  appendAuditLog(
+    input.actorEmail,
+    "offer.updated",
+    offer.domain,
+    `Marked offer ${offer.id} ($${offer.amountUsd.toLocaleString()}) as ${input.status}.`
+  );
+  return offer;
+}
+
+export function createApplication(input: {
+  listingId: string;
+  applicantEmail: string;
+  roleTitle?: string;
+  fitScore?: number;
+}): ApplicationRecord | null {
+  const store = getStore();
+  const listing = store.listings.find((l) => l.id === input.listingId);
+  if (!listing || listing.type === "SALE") return null;
+
+  const app: ApplicationRecord = {
+    id: `app-${crypto.randomBytes(4).toString("hex")}`,
+    listingId: listing.id,
+    domain: listing.domain,
+    type: listing.type,
+    applicantEmail: input.applicantEmail,
+    roleTitle: input.roleTitle?.trim() || listing.title,
+    status: "NEW",
+    fitScore: Math.max(1, Math.min(5, Math.round(input.fitScore ?? 4))),
+    createdAt: new Date().toISOString()
+  };
+
+  store.applications.unshift(app);
+  listing.applicationsCount += 1;
+  appendAuditLog(
+    input.applicantEmail,
+    "application.created",
+    listing.domain,
+    `Applied for ${app.roleTitle} (${listing.type}).`
+  );
+  return app;
+}
+
+export function updateApplicationStage(input: {
+  applicationId: string;
+  status: ApplicationRecord["status"];
+  fitScore?: number;
+  actorEmail: string;
+}): ApplicationRecord | null {
+  const store = getStore();
+  const app = store.applications.find((a) => a.id === input.applicationId);
+  if (!app) return null;
+
+  app.status = input.status;
+  if (typeof input.fitScore === "number") {
+    app.fitScore = Math.max(1, Math.min(5, Math.round(input.fitScore)));
+  }
+  appendAuditLog(
+    input.actorEmail,
+    "application.updated",
+    app.domain,
+    `Moved ${app.applicantEmail} to ${app.status} (fit ${app.fitScore}/5).`
+  );
+  return app;
+}
+
+export function createAbuseReport(input: {
+  reporterEmail: string;
+  targetType: AbuseReportRecord["targetType"];
+  targetId: string;
+  targetLabel: string;
+  reason: string;
+}): AbuseReportRecord {
+  const store = getStore();
+  const report: AbuseReportRecord = {
+    id: `rep-${crypto.randomBytes(4).toString("hex")}`,
+    reporterEmail: input.reporterEmail,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    targetLabel: input.targetLabel,
+    reason: input.reason.trim(),
+    status: "OPEN",
+    createdAt: new Date().toISOString()
+  };
+  store.abuseReports.unshift(report);
+  appendAuditLog(
+    input.reporterEmail,
+    "abuse.reported",
+    input.targetLabel,
+    `Opened ${input.targetType} abuse report: ${report.reason}`
+  );
+  return report;
+}
+
+export function createBoostOrder(input: {
+  siteId: string;
+  amountUsd: number;
+  currency: "USD" | "UGX" | "KES";
+  userEmail: string;
+}): { boost: BoostRecord; payment: PaymentRecord; tier: BoostTierRecord } | null {
+  const store = getStore();
+  const site = store.sites.find((s) => s.id === input.siteId || s.slug === input.siteId);
+  if (!site || !site.verifiedAt) return null;
+
+  const clampedUsd = Math.max(3, Math.min(200, Math.round(input.amountUsd)));
+  const tier = resolveBoostTier(clampedUsd);
+  const rate = EXCHANGE_RATES[input.currency] ?? 1;
+  const now = Date.now();
+  const endsAt = new Date(now + tier.durationDays * 86400_000).toISOString();
+  const merchantReference = `PB-BST-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+  const payment: PaymentRecord = {
+    id: `pay-${crypto.randomBytes(4).toString("hex")}`,
+    userEmail: input.userEmail,
+    provider: "pesapal",
+    merchantReference,
+    trackingId: `pesapal-${crypto.randomBytes(5).toString("hex")}`,
+    purpose: `Boost (${tier.name} - ${tier.durationDays}d) for ${site.domain}`,
+    amountUsd: clampedUsd,
+    localAmount: clampedUsd * rate,
+    localCurrency: input.currency,
+    status: "COMPLETED",
+    createdAt: new Date(now).toISOString()
+  };
+
+  const boost: BoostRecord = {
+    id: `bst-${crypto.randomBytes(4).toString("hex")}`,
+    siteId: site.id,
+    domain: site.domain,
+    amountUsd: clampedUsd,
+    tier: tier.name,
+    status: "ACTIVE",
+    impressions: 0,
+    startsAt: new Date(now).toISOString(),
+    endsAt
+  };
+
+  store.payments.unshift(payment);
+  store.boosts.unshift(boost);
+  appendAuditLog(
+    input.userEmail,
+    "boost.activated",
+    site.domain,
+    `Activated ${tier.name} boost ($${clampedUsd} / ${payment.localCurrency} ${payment.localAmount.toLocaleString()}) via Pesapal.`
+  );
+  return { boost, payment, tier };
+}
+
+export function renderSiteBadgeSvg(site: SiteRecord): string {
+  const safeDomain = site.domain.replace(/[<>&"']/g, "");
+  const statusLabel = site.verifiedAt ? "Verified" : "Estimated";
+  const accent = site.overallScore >= 85 ? "#059669" : site.overallScore >= 70 ? "#0284c7" : "#d97706";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="44" viewBox="0 0 260 44" role="img" aria-label="Proofbase score ${site.overallScore}/100 for ${safeDomain}">
+  <rect x="0.5" y="0.5" width="259" height="43" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="10" y="10" width="24" height="24" rx="6" fill="#0f172a"/>
+  <text x="22" y="26" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="800">P</text>
+  <text x="42" y="19" fill="#0f172a" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="800">Proofbase ${statusLabel}</text>
+  <text x="42" y="33" fill="#475569" font-family="ui-monospace, monospace" font-size="10">${safeDomain.slice(0, 22)}</text>
+  <rect x="196" y="10" width="54" height="24" rx="6" fill="${accent}"/>
+  <text x="223" y="26" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, monospace" font-size="12" font-weight="800">${site.overallScore}/100</text>
+</svg>`;
+}
+
 export function getAdminOverview() {
   const store = getStore();
   const completedPayments = store.payments.filter((p) => p.status === "COMPLETED");

@@ -18,12 +18,20 @@ export default function DashboardPage() {
             Manage verified sites, tracking snippets, marketplace listings, and visibility boosts.
           </p>
         </div>
-        <Link
-          href="/admin"
-          className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
-        >
-          Open Admin Dashboard →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/dashboard/inbox"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
+          >
+            Owner Inbox ({store.offers.length + store.applications.length})
+          </Link>
+          <Link
+            href="/admin"
+            className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Open Admin Dashboard →
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -41,7 +49,15 @@ export default function DashboardPage() {
                   </Link>
                   <p className="font-medium text-slate-600">{s.categoryName} · Score {s.overallScore}/100</p>
                 </div>
-                <StatusPill label={s.hasSnippet ? "Snippet Verified" : "DNS Verified"} tone="emerald" />
+                <div className="flex items-center gap-2">
+                  <StatusPill label={s.hasSnippet ? "Snippet Verified" : "DNS Verified"} tone="emerald" />
+                  <Link
+                    href={`/dashboard/sites/${s.id}`}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-100"
+                  >
+                    Manage
+                  </Link>
+                </div>
               </div>
             ))}
           </div>

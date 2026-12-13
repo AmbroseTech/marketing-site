@@ -31,9 +31,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Navbar />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
         <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-center text-xs font-medium text-slate-500">
-          <p>
-            Proofbase · Trust is the product. Passive scans only on unverified sites. Money never changes organic rank.
-          </p>
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
+            <p className="font-semibold text-slate-600">
+              Proofbase · Trust is the product. Passive scans only on unverified sites. Money never changes organic rank.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 font-bold text-slate-700">
+              <a href="/pricing" className="hover:text-slate-950">Pricing</a>
+              <a href="/methodology" className="hover:text-slate-950">Methodology</a>
+              <a href="/bot" className="hover:text-slate-950">ProofbaseBot</a>
+              <a href="/terms" className="hover:text-slate-950">Terms</a>
+              <a href="/privacy" className="hover:text-slate-950">Privacy</a>
+            </div>
+          </div>
         </footer>
       </body>
     </html>
