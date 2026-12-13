@@ -1300,6 +1300,81 @@ export function createBoostOrder(input: {
   return { boost, payment, tier };
 }
 
+export function createListing(input: {
+  siteId: string;
+  type: ListingRecord["type"];
+  title: string;
+  description: string;
+  askingPriceUsd?: number;
+  equityRange?: string;
+  payRange?: string;
+  actorEmail: string;
+}): ListingRecord | null {
+  const store = getStore();
+  const site = store.sites.find((s) => s.id === input.siteId || s.slug === input.siteId);
+  if (!site || !site.verifiedAt) return null;
+
+  const listing: ListingRecord = {
+    id: `lst-${crypto.randomBytes(4).toString("hex")}`,
+    siteId: site.id,
+    domain: site.domain,
+    siteTitle: site.title,
+    categorySlug: site.categorySlug,
+    type: input.type,
+    status: "ACTIVE",
+    title: input.title.trim(),
+    description: input.description.trim(),
+    askingPriceUsd: input.type === "SALE" ? input.askingPriceUsd : undefined,
+    equityRange: input.type === "COFOUNDER" ? input.equityRange?.trim() : undefined,
+    payRange: input.type === "HIRING" ? input.payRange?.trim() : undefined,
+    dealStage: input.type === "SALE" ? "Listed" : undefined,
+    applicationsCount: 0,
+    offersCount: 0,
+    expiresAt: new Date(Date.now() + 60 * 86400_000).toISOString(),
+    createdAt: new Date().toISOString()
+  };
+
+  store.listings.unshift(listing);
+  appendAuditLog(
+    input.actorEmail,
+    "listing.created",
+    site.domain,
+    `Published ${listing.type} listing "${listing.title}".`
+  );
+  return listing;
+}
+
+export function updateUserProfile(input: {
+  email: string;
+  name?: string;
+  country?: string;
+  xHandle?: string;
+}): PlatformUser {
+  const store = getStore();
+  const normalized = input.email.trim().toLowerCase();
+  let user = store.users.find((u) => u.email.toLowerCase() === normalized);
+  if (!user) {
+    user = {
+      id: `usr-${crypto.randomBytes(4).toString("hex")}`,
+      name: input.name?.trim() || normalized.split("@")[0] || "Founder",
+      email: normalized,
+      role: "USER",
+      country: input.country?.trim() || "Uganda",
+      xHandle: input.xHandle?.trim() || undefined,
+      verifiedSitesCount: 0,
+      responseRatePct: 100,
+      createdAt: new Date().toISOString()
+    };
+    store.users.unshift(user);
+  } else {
+    if (input.name?.trim()) user.name = input.name.trim();
+    if (input.country?.trim()) user.country = input.country.trim();
+    if (typeof input.xHandle === "string") user.xHandle = input.xHandle.trim() || undefined;
+  }
+  appendAuditLog(normalized, "profile.updated", normalized, `Updated founder profile (${user.name}).`);
+  return user;
+}
+
 export function renderSiteBadgeSvg(site: SiteRecord): string {
   const safeDomain = site.domain.replace(/[<>&"']/g, "");
   const statusLabel = site.verifiedAt ? "Verified" : "Estimated";

@@ -1,36 +1,52 @@
 import Link from "next/link";
 import { GlassCard, StatusPill } from "@proofbase/ui";
 import { BoostSliderCard } from "@/components/BoostSliderCard";
+import { getSessionUser } from "@/lib/auth";
 import { EXCHANGE_RATES, getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
   const store = getStore();
-  const verifiedSites = store.sites.filter((s) => Boolean(s.verifiedAt)).slice(0, 4);
+  const user = await getSessionUser();
+  const verifiedSites = store.sites.filter((s) => Boolean(s.verifiedAt)).slice(0, 6);
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950">Founder Dashboard</h1>
           <p className="text-sm font-medium text-slate-600">
-            Manage verified sites, tracking snippets, marketplace listings, and visibility boosts.
+            Manage your verified sites, tracking snippets, marketplace listings, inbox, and visibility boosts.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/dashboard/listings/new"
+            className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            + New Listing
+          </Link>
+          <Link
             href="/dashboard/inbox"
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
           >
-            Owner Inbox ({store.offers.length + store.applications.length})
+            Inbox ({store.offers.length + store.applications.length})
           </Link>
           <Link
-            href="/admin"
-            className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+            href="/settings"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
           >
-            Open Admin Dashboard →
+            Settings
           </Link>
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              className="rounded-lg border border-slate-300 bg-slate-100 px-4 py-2 text-xs font-bold text-slate-900 hover:bg-slate-200"
+            >
+              Admin →
+            </Link>
+          )}
         </div>
       </div>
 
@@ -44,10 +60,15 @@ export default function DashboardPage() {
                 className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs"
               >
                 <div>
-                  <Link href={`/report/${s.slug}`} className="font-mono text-sm font-extrabold text-slate-950 hover:underline">
+                  <Link
+                    href={`/report/${s.slug}`}
+                    className="font-mono text-sm font-extrabold text-slate-950 hover:underline"
+                  >
                     {s.domain}
                   </Link>
-                  <p className="font-medium text-slate-600">{s.categoryName} · Score {s.overallScore}/100</p>
+                  <p className="font-medium text-slate-600">
+                    {s.categoryName} · Score {s.overallScore}/100
+                  </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill label={s.hasSnippet ? "Snippet Verified" : "DNS Verified"} tone="emerald" />

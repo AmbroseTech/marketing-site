@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GlassCard, StatusPill } from "@proofbase/ui";
+import { StatusPill } from "@proofbase/ui";
 import { getStore } from "@/lib/store";
+import { BoardExplorerClient, type BoardItem } from "@/components/BoardExplorerClient";
 
 export const dynamic = "force-dynamic";
 
-const BOARD_MAP: Record<string, { type: "SALE" | "COFOUNDER" | "HIRING"; title: string; subtitle: string }> = {
+const BOARD_MAP: Record<
+  string,
+  { type: "SALE" | "COFOUNDER" | "HIRING"; title: string; subtitle: string }
+> = {
   "for-sale": {
     type: "SALE",
     title: "Sites For Sale",
-    subtitle: "Verified sites listed by their owners. Deals use third-party escrow; Proofbase never holds user funds."
+    subtitle:
+      "Verified sites listed by their owners. Deals close via third-party escrow; Proofbase never holds user funds."
   },
   cofounders: {
     type: "COFOUNDER",
@@ -29,43 +34,52 @@ export default async function BoardPage({ params }: { params: Promise<{ board: s
   if (!meta) notFound();
 
   const store = getStore();
-  const items = store.listings.filter((l) => l.type === meta.type && l.status === "ACTIVE");
+  const items: BoardItem[] = store.listings
+    .filter((l) => l.type === meta.type && l.status === "ACTIVE")
+    .map((l) => {
+      const site = store.sites.find((s) => s.id === l.siteId);
+      const cat = store.categories.find((c) => c.slug === l.categorySlug);
+      return {
+        id: l.id,
+        siteId: l.siteId,
+        siteSlug: site?.slug ?? l.domain,
+        siteScore: site?.overallScore ?? 0,
+        domain: l.domain,
+        categorySlug: l.categorySlug,
+        categoryName: cat?.name ?? l.categorySlug,
+        type: l.type,
+        title: l.title,
+        description: l.description,
+        askingPriceUsd: l.askingPriceUsd,
+        equityRange: l.equityRange,
+        payRange: l.payRange,
+        dealStage: l.dealStage,
+        estWorthLow: site?.valuation.lowUsd,
+        estWorthHigh: site?.valuation.highUsd,
+        createdAt: l.createdAt
+      };
+    });
 
   return (
     <div className="space-y-6">
-      <div>
-        <StatusPill label={`${meta.type} BOARD`} tone="cyan" />
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{meta.title}</h1>
-        <p className="mt-1 text-sm font-medium text-slate-600">{meta.subtitle}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <StatusPill label={`${meta.type} BOARD`} tone="cyan" />
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{meta.title}</h1>
+          <p className="mt-1 text-sm font-medium text-slate-600">{meta.subtitle}</p>
+        </div>
+        <Link
+          href="/dashboard/listings/new"
+          className="rounded-lg bg-slate-950 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+        >
+          + Post a Listing
+        </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {items.map((item) => {
-          const site = store.sites.find((s) => s.id === item.siteId);
-          return (
-            <GlassCard key={item.id} className="p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-slate-700">{item.domain}</span>
-                <StatusPill label="Verified Owner" tone="emerald" />
-              </div>
-              <h2 className="text-lg font-extrabold text-slate-950">{item.title}</h2>
-              <p className="text-xs font-medium text-slate-600">{item.description}</p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
-                <span className="font-mono text-sm font-extrabold text-emerald-700">
-                  {item.askingPriceUsd
-                    ? `Asking $${item.askingPriceUsd.toLocaleString()}`
-                    : item.equityRange || item.payRange}
-                </span>
-                {site && (
-                  <Link href={`/report/${site.slug}`} className="font-bold text-slate-950 underline hover:text-slate-700">
-                    View Report (Score {site.overallScore}) →
-                  </Link>
-                )}
-              </div>
-            </GlassCard>
-          );
-        })}
-      </div>
+      <BoardExplorerClient
+        items={items}
+        categories={store.categories.filter((c) => c.isActive).map((c) => ({ slug: c.slug, name: c.name }))}
+      />
     </div>
   );
 }

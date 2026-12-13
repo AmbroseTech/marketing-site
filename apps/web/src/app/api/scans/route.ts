@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { createInstantScan, getStore } from "@/lib/store";
+import { runLivePassiveScan } from "@/lib/live-scanner";
+import { getStore } from "@/lib/store";
 
 const CreateScanSchema = z.object({
   url: z.string().min(3).max(2048)
@@ -21,8 +22,11 @@ export async function POST(request: Request) {
 
   try {
     const user = await getSessionUser();
-    const { scan, site } = createInstantScan(parsed.data.url, user?.email ?? "anonymous@visitor");
-    return NextResponse.json({ scan, site }, { status: 201 });
+    const { scan, site, liveFetched } = await runLivePassiveScan(
+      parsed.data.url,
+      user?.email ?? "anonymous@visitor"
+    );
+    return NextResponse.json({ scan, site, liveFetched }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unable to scan URL.";
     return NextResponse.json({ error: message }, { status: 400 });

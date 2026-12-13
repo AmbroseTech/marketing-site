@@ -5,6 +5,7 @@ import {
   createApplication,
   createBoostOrder,
   createInstantScan,
+  createListing,
   createOffer,
   getAdminOverview,
   getStore,
@@ -13,6 +14,7 @@ import {
   resolveBoostTier,
   updateApplicationStage,
   updateOfferStatus,
+  updateUserProfile,
   verifySiteOwnership
 } from "./store";
 
@@ -137,5 +139,42 @@ describe("Admin auth & platform telemetry", () => {
       reason: "Test moderation report."
     });
     expect(report.status).toBe("OPEN");
+  });
+
+  it("enforces verified ownership for new listings and updates founder profiles", () => {
+    const store = getStore();
+    const unverified = store.sites.find((s) => !s.verifiedAt)!;
+    const verified = store.sites.find((s) => Boolean(s.verifiedAt))!;
+
+    expect(
+      createListing({
+        siteId: unverified.id,
+        type: "SALE",
+        title: "Blocked Unverified Listing",
+        description: "Should fail because ownership is not verified.",
+        askingPriceUsd: 5000,
+        actorEmail: "founder@example.com"
+      })
+    ).toBeNull();
+
+    const listing = createListing({
+      siteId: verified.id,
+      type: "HIRING",
+      title: "Senior Full-Stack Engineer",
+      description: "Remote role building fast web apps for East Africa.",
+      payRange: "$3,000/mo",
+      actorEmail: "founder@example.com"
+    });
+    expect(listing?.status).toBe("ACTIVE");
+    expect(listing?.type).toBe("HIRING");
+
+    const updated = updateUserProfile({
+      email: "newfounder@example.com",
+      name: "Sarah Kato",
+      country: "Uganda",
+      xHandle: "@sarahkato"
+    });
+    expect(updated.name).toBe("Sarah Kato");
+    expect(updated.xHandle).toBe("@sarahkato");
   });
 });
