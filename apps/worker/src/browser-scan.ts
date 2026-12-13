@@ -1,4 +1,4 @@
-import { chromium, type BrowserContext, type Route } from "playwright-core";
+﻿import { chromium, type BrowserContext, type Route } from "playwright-core";
 import type { ScanEvent, ScanEventFinding } from "@proofbase/scanner";
 import { fetchPublicResponseOnce } from "./public-fetch.js";
 
@@ -48,7 +48,11 @@ export async function runBrowserScan(
   };
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, timeout: 15_000 });
+    browser = await chromium.launch({
+      headless: true,
+      timeout: 15_000,
+      ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {})
+    });
   } catch {
     result.reason = "Chromium is unavailable in this worker image; browser checks were skipped.";
     emitUnavailable(options.onEvent, result.reason);
