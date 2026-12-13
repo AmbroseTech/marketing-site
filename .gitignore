@@ -8,5 +8,6 @@ coverage/
 *.log
 .DS_Store
 .turbo/
+*.tsbuildinfo
 prisma/*.db
 prisma/*.db-journal
