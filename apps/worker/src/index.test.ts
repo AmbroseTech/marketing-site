@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assertPublicTarget, isTrustedWorkerCallerAddress } from "./index.js";
+import { isTrustedWorkerCallerAddress } from "./index.js";
+import { assertPublicTarget } from "./public-fetch.js";
 
 describe("worker public target guard", () => {
   it("accepts public hosts on HTTP and HTTPS ports", () => {

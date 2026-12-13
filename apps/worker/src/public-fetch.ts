@@ -7,6 +7,8 @@ import { checkUrlSsrf } from "@proofbase/scanner";
 const USER_AGENT = `ProofbaseBot/1.0 (+${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/bot)`;
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+const HOST_REQUEST_INTERVAL_MS = 500;
+const hostRequestSlots = new Map<string, number>();
 
 export interface PinnedResponse {
   statusCode: number;
@@ -39,8 +41,38 @@ export async function fetchPublicResponseOnce(
 ): Promise<{ url: string; response: PinnedResponse }> {
   const url = new URL(rawUrl);
   const ips = await resolvePublicUrl(url, options.signal);
+  await waitForHostRequestSlot(url.hostname, options.signal);
   const response = await fetchPinned(url, ips, options.signal, options.headers);
   return { url: url.toString(), response };
+}
+
+async function waitForHostRequestSlot(hostname: string, signal?: AbortSignal): Promise<void> {
+  const host = hostname.toLowerCase();
+  const now = Date.now();
+  const slot = Math.max(now, hostRequestSlots.get(host) ?? now);
+  const nextSlot = slot + HOST_REQUEST_INTERVAL_MS;
+  hostRequestSlots.set(host, nextSlot);
+  const delay = slot - now;
+  if (delay > 0) {
+    const timeoutSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(delay + 1_000)]) : AbortSignal.timeout(delay + 1_000);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(done, delay);
+      const onAbort = () => {
+        clearTimeout(timer);
+        timeoutSignal.removeEventListener("abort", onAbort);
+        reject(new DOMException("Request cancelled", "AbortError"));
+      };
+      function done() {
+        timeoutSignal.removeEventListener("abort", onAbort);
+        resolve();
+      }
+      timeoutSignal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+  const cleanupDelay = Math.max(0, nextSlot - Date.now());
+  setTimeout(() => {
+    if (hostRequestSlots.get(host) === nextSlot) hostRequestSlots.delete(host);
+  }, cleanupDelay).unref();
 }
 
 export async function fetchPublicPage(rawUrl: string, signal?: AbortSignal): Promise<{ response: PinnedResponse; finalUrl: string }> {

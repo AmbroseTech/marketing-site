@@ -1,18 +1,15 @@
 import http from "node:http";
-import https from "node:https";
-import dns from "node:dns/promises";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
-import { analyzeSnapshot, checkUrlSsrf, normalizeUrl, type PassiveScanReport } from "@proofbase/scanner";
+import { analyzeSnapshot, normalizeUrl, type PassiveScanReport } from "@proofbase/scanner";
 import { parseScanEvent, type ScanEvent, type StoredScanEvent } from "@proofbase/scanner";
 import { estimateActiveUsers, estimateValuation } from "@proofbase/valuation";
 import { KeywordTfIdfClassifier } from "@proofbase/ranking";
+import { fetchPublicPage, MAX_RESPONSE_BYTES } from "./public-fetch.js";
+import { runBrowserScan } from "./browser-scan.js";
 
 const PORT = Number(process.env.WORKER_PORT ?? 4001);
-const USER_AGENT = `ProofbaseBot/1.0 (+${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/bot)`;
 const classifier = new KeywordTfIdfClassifier();
-const MAX_HTML_BYTES = 5 * 1024 * 1024;
-const MAX_REDIRECTS = 5;
 const JOB_TTL_MS = 15 * 60 * 1000;
 
 interface ScanJob {
@@ -92,95 +89,6 @@ function jobFor(id: string | undefined): ScanJob | undefined {
   return job;
 }
 
-async function resolvePublicUrl(url: URL, signal?: AbortSignal): Promise<string[]> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Only HTTP and HTTPS URLs are supported.");
-  if ((url.port && url.port !== "80" && url.port !== "443") || url.username || url.password) {
-    throw new Error("Scans support only public websites on ports 80 and 443.");
-  }
-  if (signal?.aborted) throw new DOMException("Scan cancelled", "AbortError");
-  const records = await dns.lookup(url.hostname, { all: true });
-  const ips = records.map((record) => record.address);
-  assertPublicTarget(url, ips);
-  return ips;
-}
-
-export function assertPublicTarget(url: URL, resolvedIps: string[]): void {
-  const check = checkUrlSsrf(url, { resolvedIps });
-  if (!check.allowed) throw new Error(`SSRF guard rejected target: ${check.reason}`);
-}
-
-interface PinnedResponse {
-  statusCode: number;
-  headers: http.IncomingHttpHeaders;
-  html: string;
-  bytes: number;
-  truncated: boolean;
-}
-
-function fetchPinned(url: URL, ips: string[], signal?: AbortSignal): Promise<PinnedResponse> {
-  const address = ips[0];
-  if (!address) return Promise.reject(new Error("The host did not resolve to a public address."));
-  const transport = url.protocol === "https:" ? https : http;
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    let truncated = false;
-    const finish = (result: PinnedResponse) => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-    const request = transport.request(url, {
-      method: "GET",
-      headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1" },
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
-      servername: isIP(url.hostname) ? undefined : url.hostname,
-      lookup: (_hostname, options, callback) => {
-        const family = isIP(address);
-        if (options.all) callback(null, [{ address, family }]);
-        else callback(null, address, family);
-      }
-    }, (response) => {
-      response.on("data", (chunk: Buffer | string) => {
-        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        const remaining = MAX_HTML_BYTES - bytes;
-        if (buffer.length > remaining) {
-          if (remaining > 0) chunks.push(buffer.subarray(0, remaining));
-          bytes = MAX_HTML_BYTES;
-          truncated = true;
-          response.destroy();
-          finish({ statusCode: response.statusCode ?? 0, headers: response.headers, html: Buffer.concat(chunks).toString("utf8"), bytes, truncated });
-          return;
-        }
-        chunks.push(buffer);
-        bytes += buffer.length;
-      });
-      response.on("end", () => finish({ statusCode: response.statusCode ?? 0, headers: response.headers, html: Buffer.concat(chunks).toString("utf8"), bytes, truncated }));
-      response.on("error", (error) => { if (!settled) { settled = true; reject(error); } });
-    });
-    request.on("error", (error) => { if (!settled) { settled = true; reject(error); } });
-    request.end();
-  });
-}
-
-async function fetchPublicPage(initialUrl: string, signal?: AbortSignal) {
-  let currentUrl = initialUrl;
-  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
-    const parsed = new URL(currentUrl);
-    const ips = await resolvePublicUrl(parsed, signal);
-    const response = await fetchPinned(parsed, ips, signal);
-    const location = response.headers.location;
-    if (response.statusCode >= 300 && response.statusCode < 400 && location) {
-      if (redirectCount === MAX_REDIRECTS) throw new Error("The website redirected too many times.");
-      currentUrl = new URL(location, currentUrl).toString();
-      continue;
-    }
-    return { response, finalUrl: currentUrl, resolvedIps: ips };
-  }
-  throw new Error("Could not fetch the website.");
-}
-
 export async function runLivePassiveScan(rawUrl: string, options: { signal?: AbortSignal; onEvent?: (event: ScanEvent) => void } = {}): Promise<{
   report: PassiveScanReport;
   categories: ReturnType<KeywordTfIdfClassifier["classify"]>;
@@ -201,7 +109,8 @@ export async function runLivePassiveScan(rawUrl: string, options: { signal?: Abo
   const started = Date.now();
   const { response: res, finalUrl } = await fetchPublicPage(normalized.normalizedUrl, options.signal);
   const loadTimeMs = Date.now() - started;
-  const { html, bytes, truncated } = res;
+  const html = res.body.toString("utf8");
+  const { bytes, truncated } = res;
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(res.headers)) {
     if (typeof value === "string") headers[key.toLowerCase()] = value;
@@ -212,15 +121,22 @@ export async function runLivePassiveScan(rawUrl: string, options: { signal?: Abo
   send({ type: "metric", name: "response_time_ms", value: loadTimeMs, unit: "milliseconds" });
   send({ type: "metric", name: "page_weight_bytes", value: bytes, unit: "bytes" });
   send({ type: "metric", name: "requests_found", value: 1, unit: "count" });
-  if (truncated) send({ type: "log", stage: "fetching", message: `Response exceeded the ${MAX_HTML_BYTES / 1024 / 1024} MB analysis limit; the captured HTML was truncated.`, level: "warning" });
+  if (truncated) send({ type: "log", stage: "fetching", message: `Response exceeded the ${MAX_RESPONSE_BYTES / 1024 / 1024} MB analysis limit; the captured HTML was truncated.`, level: "warning" });
   done("fetching", "completed", undefined, loadTimeMs);
 
   stage("rendering");
-  for (const viewport of [360, 768, 1440] as const) {
-    send({ type: "screenshot", viewport, status: "unavailable", reason: "Browser rendering is not configured on this worker yet." });
+  const renderStarted = Date.now();
+  const browserResult = await runBrowserScan(finalUrl, { signal: options.signal, onEvent: send });
+  send({ type: "metric", name: "requests_found", value: browserResult.requestCount + 1, unit: "count" });
+  send({ type: "metric", name: "scripts_found", value: browserResult.scriptCount, unit: "count" });
+  send({ type: "metric", name: "page_weight_bytes", value: bytes + browserResult.pageWeightBytes, unit: "bytes" });
+  if (browserResult.available) {
+    send({ type: "log", stage: "rendering", message: `Rendered the page and captured ${browserResult.capturedViewports.length} viewport(s); ${browserResult.requestCount} browser request(s) were checked through the public-target guard.`, level: "success" });
+    done("rendering", "completed", undefined, Date.now() - renderStarted);
+  } else {
+    send({ type: "log", stage: "rendering", message: browserResult.reason ?? "Browser rendering was unavailable.", level: "warning" });
+    done("rendering", "skipped", browserResult.reason ?? "Browser rendering was unavailable.", Date.now() - renderStarted);
   }
-  send({ type: "log", stage: "rendering", message: "Playwright is not installed; no browser screenshot or visual check was run.", level: "warning" });
-  done("rendering", "skipped", "Browser rendering is not configured.");
 
   stage("crawling");
   send({ type: "log", stage: "crawling", message: "Only the submitted page is fetched in this scanner build; links are not crawled.", level: "warning" });
@@ -383,7 +299,7 @@ function startServer() {
   });
 
   server.listen(PORT, () => {
-    console.log(`[proofbase-worker] listening on :${PORT} (User-Agent: ${USER_AGENT})`);
+    console.log(`[proofbase-worker] listening on :${PORT} (User-Agent: ProofbaseBot/1.0)`);
   });
 }
 

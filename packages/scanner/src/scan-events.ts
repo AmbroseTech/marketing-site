@@ -12,6 +12,13 @@ export const SCAN_STAGES = [
 ] as const;
 
 export type ScanStage = (typeof SCAN_STAGES)[number];
+export interface FirstImpressionAssessment {
+  score: number;
+  purposeClear: boolean;
+  singleClearCallToAction: boolean;
+  trustSignalsVisible: boolean;
+  textReadable: boolean;
+}
 export type ScanEvent =
   | { type: "stage_started"; stage: ScanStage; estimatedSeconds?: number }
   | { type: "log"; stage: ScanStage; message: string; level: "info" | "success" | "warning" }
@@ -21,7 +28,10 @@ export type ScanEvent =
       status: "captured" | "unavailable";
       reason?: string;
       imageUrl?: string;
+      /** Transient JPEG payload; the web stream proxy stores this in object storage and removes it before replay persistence. */
+      imageData?: string;
       highlights?: Array<{ x: number; y: number; width: number; height: number; label: string }>;
+      firstImpression?: FirstImpressionAssessment;
     }
   | { type: "finding"; stage: ScanStage; finding: ScanEventFinding }
   | {
@@ -66,13 +76,22 @@ export function parseScanEvent(value: unknown): ScanEvent | null {
   if (value.type === "screenshot" && [360, 768, 1440].includes(Number(value.viewport)) && ["captured", "unavailable"].includes(String(value.status))) {
     if (typeof value.imageUrl === "string" && !value.imageUrl.startsWith("/") && !/^https:\/\//i.test(value.imageUrl)) return null;
     if (typeof value.imageUrl === "string" && value.imageUrl.startsWith("//")) return null;
+    if (typeof value.imageData === "string" && (value.imageData.length > 1_500_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value.imageData))) return null;
+    if (value.firstImpression !== undefined) {
+      const assessment = value.firstImpression;
+      if (!isRecord(assessment) || !Number.isFinite(assessment.score) || Number(assessment.score) < 0 || Number(assessment.score) > 100 ||
+        typeof assessment.purposeClear !== "boolean" || typeof assessment.singleClearCallToAction !== "boolean" ||
+        typeof assessment.trustSignalsVisible !== "boolean" || typeof assessment.textReadable !== "boolean") return null;
+    }
     return {
       type: value.type,
       viewport: value.viewport as 360 | 768 | 1440,
       status: value.status as "captured" | "unavailable",
       ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
       ...(typeof value.imageUrl === "string" ? { imageUrl: value.imageUrl } : {}),
-      ...(Array.isArray(value.highlights) ? { highlights: value.highlights as Array<{ x: number; y: number; width: number; height: number; label: string }> } : {})
+      ...(typeof value.imageData === "string" ? { imageData: value.imageData } : {}),
+      ...(Array.isArray(value.highlights) ? { highlights: value.highlights as Array<{ x: number; y: number; width: number; height: number; label: string }> } : {}),
+      ...(isRecord(value.firstImpression) ? { firstImpression: value.firstImpression as unknown as FirstImpressionAssessment } : {})
     };
   }
   if (value.type === "finding" && isStage(value.stage) && isRecord(value.finding)) {
