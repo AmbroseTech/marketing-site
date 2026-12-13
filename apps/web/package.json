@@ -17,7 +17,7 @@
     "@proofbase/scanner": "workspace:*",
     "@proofbase/ui": "workspace:*",
     "@proofbase/valuation": "workspace:*",
-    "lucide-react": "^0.475.0",
+    "lucide-react": "^0.577.0",
     "next": "^15.2.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
