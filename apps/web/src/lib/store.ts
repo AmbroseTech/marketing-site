@@ -332,7 +332,7 @@ function buildInitialState(): PlatformState {
     {
       key: "boosts",
       label: "Boost Visibility Slider",
-      description: "Enable $3–$200 Pesapal featured visibility boosts for verified sites.",
+      description: "Enable $3–$200 card-paid featured visibility boosts for verified sites.",
       enabled: true
     },
     {
@@ -854,7 +854,7 @@ function buildInitialState(): PlatformState {
       actorEmail: "grace@kampalapay.ug",
       action: "payment.completed",
       target: "PB-BOOST-2026-001",
-      detail: "Pesapal IPN verified $95 Orbit boost for kampalapay.ug.",
+      detail: "Card payment verified $95 Orbit boost for kampalapay.ug.",
       ts: hoursAgo(18)
     },
     {
@@ -1246,6 +1246,8 @@ export function createBoostOrder(input: {
   amountUsd: number;
   currency: "USD" | "UGX" | "KES";
   userEmail: string;
+  cardBrand?: "Visa" | "Mastercard" | "Debit Card";
+  cardLast4?: string;
 }): { boost: BoostRecord; payment: PaymentRecord; tier: BoostTierRecord } | null {
   const store = getStore();
   const site = store.sites.find((s) => s.id === input.siteId || s.slug === input.siteId);
@@ -1257,6 +1259,9 @@ export function createBoostOrder(input: {
   const now = Date.now();
   const endsAt = new Date(now + tier.durationDays * 86400_000).toISOString();
   const merchantReference = `PB-BST-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const cardNote = input.cardLast4
+    ? ` (${input.cardBrand ?? "Card"} •••• ${input.cardLast4})`
+    : "";
 
   const payment: PaymentRecord = {
     id: `pay-${crypto.randomBytes(4).toString("hex")}`,
@@ -1264,7 +1269,7 @@ export function createBoostOrder(input: {
     provider: "pesapal",
     merchantReference,
     trackingId: `pesapal-${crypto.randomBytes(5).toString("hex")}`,
-    purpose: `Boost (${tier.name} - ${tier.durationDays}d) for ${site.domain}`,
+    purpose: `Boost (${tier.name} - ${tier.durationDays}d) for ${site.domain}${cardNote}`,
     amountUsd: clampedUsd,
     localAmount: clampedUsd * rate,
     localCurrency: input.currency,
@@ -1290,7 +1295,7 @@ export function createBoostOrder(input: {
     input.userEmail,
     "boost.activated",
     site.domain,
-    `Activated ${tier.name} boost ($${clampedUsd} / ${payment.localCurrency} ${payment.localAmount.toLocaleString()}) via Pesapal.`
+    `Activated ${tier.name} boost ($${clampedUsd} / ${payment.localCurrency} ${payment.localAmount.toLocaleString()})${cardNote}.`
   );
   return { boost, payment, tier };
 }

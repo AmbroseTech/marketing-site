@@ -20,9 +20,9 @@ export default function PrivacyPage() {
           httpOnly, SameSite=Lax cookie (<code className="font-mono">proofbase_session</code>).
         </p>
         <p>
-          <strong>4. Payments:</strong> Platform fee payments are processed by Pesapal API v3.
-          Proofbase stores transaction references and receipts only, never raw card or mobile money
-          PIN credentials.
+          <strong>4. Payments:</strong> Platform fee payments are processed securely via Mastercard,
+          Visa, and debit card rails. Proofbase stores transaction references and receipts only,
+          never raw card numbers or CVC codes.
         </p>
       </GlassCard>
     </div>

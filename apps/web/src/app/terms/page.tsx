@@ -18,7 +18,7 @@ export default function TermsPage() {
           <strong>3. No Escrow / No Holding of Funds:</strong> Proofbase never holds buyer or seller
           funds. Parties closing a site acquisition must use an independent third-party escrow
           service. Proofbase only collects its own platform fees (such as Featured Boosts) via
-          Pesapal.
+          Mastercard, Visa, and debit card payments.
         </p>
         <p>
           <strong>4. Organic Rank Integrity:</strong> Paid Boosts appear exclusively in slots

@@ -11,7 +11,7 @@ export default function PricingPage() {
   return (
     <div className="space-y-8">
       <div className="max-w-2xl">
-        <StatusPill label="Transparent Fees · Pesapal Cards & Mobile Money" tone="sky" />
+        <StatusPill label="Transparent Fees · Mastercard, Visa & Debit Cards" tone="sky" />
         <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">
           Free Full Scans. Honest Platform Fees Only.
         </h1>
@@ -42,7 +42,7 @@ export default function PricingPage() {
           </p>
           <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">$3 – $200</p>
           <p className="mt-1 text-sm font-medium text-slate-600">
-            Slide to pick your budget in USD, UGX, or KES via Pesapal (MTN, Airtel, cards). Featured slots only.
+            Slide to pick your budget in USD, UGX, or KES and pay by Mastercard, Visa, or debit card. Featured slots only.
           </p>
           <Link
             href="/dashboard"

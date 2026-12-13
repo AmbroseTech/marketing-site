@@ -425,7 +425,7 @@ export function AdminDashboardClient({
             Admin Dashboard
           </h1>
           <p className="mt-1 text-sm font-medium text-slate-600">
-            Live overview of sites, scan queue, marketplace activity, Pesapal revenue, moderation, and platform configuration.
+            Live overview of sites, scan queue, marketplace activity, card revenue, moderation, and platform configuration.
           </p>
         </div>
 
@@ -490,7 +490,7 @@ export function AdminDashboardClient({
 
         <GlassCard className="p-5">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
-            <span>Pesapal Revenue</span>
+            <span>Card Revenue</span>
             <CreditCard className="h-4 w-4 text-slate-400" />
           </div>
           <p className="mt-2 font-mono text-3xl font-extrabold text-slate-950">
@@ -1016,7 +1016,7 @@ export function AdminDashboardClient({
       {activeTab === "revenue" && (
         <div className="space-y-6">
           <GlassCard className="p-6">
-            <h2 className="text-lg font-extrabold text-slate-950">Pesapal Payments Ledger</h2>
+            <h2 className="text-lg font-extrabold text-slate-950">Payments Ledger</h2>
             <p className="text-xs font-medium text-slate-500">
               Platform fees and boosts only (Proofbase never holds user escrow funds).
             </p>

@@ -6,7 +6,9 @@ import { createBoostOrder } from "@/lib/store";
 const schema = z.object({
   siteId: z.string().min(1),
   amountUsd: z.number().min(3).max(200),
-  currency: z.enum(["USD", "UGX", "KES"]).default("UGX")
+  currency: z.enum(["USD", "UGX", "KES"]).default("USD"),
+  cardBrand: z.enum(["Visa", "Mastercard", "Debit Card"]).optional(),
+  cardLast4: z.string().regex(/^\d{4}$/).optional()
 });
 
 export async function POST(req: Request) {
@@ -16,13 +18,15 @@ export async function POST(req: Request) {
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid boost amount or currency." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid boost amount or card payment details." }, { status: 400 });
   }
   const result = createBoostOrder({
     siteId: parsed.data.siteId,
     amountUsd: parsed.data.amountUsd,
     currency: parsed.data.currency,
-    userEmail: user.email
+    userEmail: user.email,
+    cardBrand: parsed.data.cardBrand,
+    cardLast4: parsed.data.cardLast4
   });
   if (!result) {
     return NextResponse.json(

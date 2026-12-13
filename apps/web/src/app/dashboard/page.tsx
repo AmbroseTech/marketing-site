@@ -63,7 +63,13 @@ export default function DashboardPage() {
           </div>
         </GlassCard>
 
-        <BoostSliderCard tiers={store.boostTiers} ugxRate={EXCHANGE_RATES.UGX} />
+        <BoostSliderCard
+          tiers={store.boostTiers}
+          ugxRate={EXCHANGE_RATES.UGX}
+          siteId={verifiedSites[0]?.id}
+          siteDomain={verifiedSites[0]?.domain}
+          isVerified={Boolean(verifiedSites[0]?.verifiedAt)}
+        />
       </div>
     </div>
   );
