@@ -11,7 +11,7 @@ Monorepo managed with `pnpm` workspaces:
 - `packages/valuation` — Pure valuation & active-user range estimator with confidence levels and honest disclaimers.
 - `packages/ranking` — Pluggable TF-IDF category classifier and verified-first category ranking engine.
 - `packages/db` — Prisma PostgreSQL schema (all core entities + audit logs + feature flags) and seed script.
-- `packages/ui` — Shared glassmorphism UI components, including the deferred, preference-aware WebGL wave field (`GlassCard`, `ScoreRing`, `StatusPill`, `WaveField`).
+- `packages/ui` — Shared glassmorphism UI components, a deferred WebGL wave field, Embla slideshows, Nori the original scan-bot, and accessible workflow diagrams (`GlassCard`, `ScoreRing`, `StatusPill`, `WaveField`).
 - `infra/` — Multi-stage non-root Dockerfiles and Compose stacks.
 
 ## Admin Dashboard (`/admin`)
@@ -51,4 +51,5 @@ make up
 ## UI and legal previews
 
 - Visit `/effects` to preview the background waves. The footer Effects control saves High, Low, or Off in local storage; Auto follows device and motion preferences. `proofbase:ripple` is the event for scan, message, and boost moments.
+- The home page shows the five-step onboarding slideshow. Nori and the scan pipeline diagram appear in onboarding, empty, error, and demo states; their motion stops for reduced-motion users.
 - `/terms` and `/privacy` are plain-language drafts for legal review. Pesapal is named as processor for Proofbase's own fees. User-to-user sale funds remain outside Proofbase.

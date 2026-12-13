@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Shield, Sparkles, TrendingUp } from "lucide-react";
 import { GlassCard, ScoreRing, StatusPill } from "@proofbase/ui";
+import { Slideshow } from "@proofbase/ui/slideshow";
+import { ScanBuddy } from "@proofbase/ui/illustrations";
 import { ScanForm } from "@/components/ScanForm";
 import { getLeaderboard, getStore } from "@/lib/store";
 
@@ -15,6 +17,7 @@ export default function HomePage() {
     <div className="space-y-14">
       <section className="relative overflow-hidden rounded-3xl border border-cyan-400/20 bg-slate-950/60 px-5 py-12 text-center shadow-[0_0_80px_rgba(34,211,238,0.08)] sm:px-12 sm:py-14">
         <div className="mx-auto max-w-3xl space-y-5">
+          <div className="flex justify-center"><ScanBuddy expression="thinking" size={82} /></div>
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1 text-xs font-medium text-cyan-200">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Free site report. No account needed.
@@ -41,14 +44,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">How it works</p><h2 className="mt-2 text-2xl font-bold text-white">A clear path from scan to next step</h2></div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <GlassCard className="p-5"><span className="font-mono text-xs text-cyan-300">01 / Review</span><h3 className="mt-3 text-base font-semibold text-white">Start with a free report</h3><p className="mt-2 text-sm leading-6 text-slate-400">See findings and estimated metrics before creating an account.</p></GlassCard>
-          <GlassCard className="p-5"><span className="font-mono text-xs text-cyan-300">02 / Verify</span><h3 className="mt-3 text-base font-semibold text-white">Build trust with proof</h3><p className="mt-2 text-sm leading-6 text-slate-400">Ownership verification is required before marketplace features unlock.</p></GlassCard>
-          <GlassCard className="p-5"><span className="font-mono text-xs text-cyan-300">03 / Grow</span><h3 className="mt-3 text-base font-semibold text-white">Meet the right people</h3><p className="mt-2 text-sm leading-6 text-slate-400">Explore ways to sell a project, find a co-founder, or hire.</p></GlassCard>
-        </div>
-      </section>
+      <Slideshow
+        label="How Proofbase works"
+        slides={[
+          { title: "Paste a link", content: <GlassCard className="min-h-48 p-6 sm:p-8"><span className="font-mono text-xs text-cyan-300">01 / Start</span><h2 className="mt-3 text-xl font-bold text-white">Paste a website link</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Get started without creating an account. A public site can be scanned with passive checks.</p></GlassCard> },
+          { title: "Watch the scan", content: <GlassCard className="min-h-48 p-6 sm:p-8"><span className="font-mono text-xs text-cyan-300">02 / Analyze</span><h2 className="mt-3 text-xl font-bold text-white">See what is being checked</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Follow performance, accessibility, content, and security checks as they complete.</p></GlassCard> },
+          { title: "Read the report", content: <GlassCard className="min-h-48 p-6 sm:p-8"><span className="font-mono text-xs text-cyan-300">03 / Understand</span><h2 className="mt-3 text-xl font-bold text-white">Get practical next steps</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Review strengths, issues, and valuation ranges. Estimates stay clearly labelled until verified.</p></GlassCard> },
+          { title: "Climb the category ranking", content: <GlassCard className="min-h-48 p-6 sm:p-8"><span className="font-mono text-xs text-cyan-300">04 / Improve</span><h2 className="mt-3 text-xl font-bold text-white">Build a stronger ranking</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Organic rankings use site data. Paid Featured placements never change score or rank.</p></GlassCard> },
+          { title: "Sell or hire", content: <GlassCard className="min-h-48 p-6 sm:p-8"><span className="font-mono text-xs text-cyan-300">05 / Connect</span><h2 className="mt-3 text-xl font-bold text-white">Sell, partner, or hire</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Verify ownership to post a listing and meet interested buyers, co-founders, or employees.</p></GlassCard> }
+        ]}
+      />
 
       {featuredBoosts.length > 0 && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><StatusPill label="Featured" tone="violet" /><span className="text-xs text-slate-400">Paid boosts never affect organic rank.</span></div><Link href="/dashboard" className="text-xs text-cyan-300 hover:underline">Manage a boost <ArrowUpRight className="inline h-3.5 w-3.5" aria-hidden="true" /></Link></div>
