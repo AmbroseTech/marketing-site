@@ -51,8 +51,10 @@ make up
 
 - Sample users, sites, rankings, listings, and payments are available only in development and tests. Production starts with empty data.
 - Scans fetch one public page, pin requests to the addresses that passed the SSRF check, validate each redirect, and run passive HTML and header checks. Browser rendering, screenshots, multi-page crawling, Lighthouse, and active tests are explicitly skipped.
-- The worker retains typed scan events in memory for up to 15 minutes, allowing the live page to reconnect and replay while the worker stays up. Durable event storage and finished-report replay are not connected yet.
-- Configure `WORKER_URL` and a strong `WORKER_API_TOKEN` in production. The token protects scan creation and cancellation; per-scan access uses a short-lived HTTP-only cookie.
+- The worker retains typed events in memory for up to 15 minutes while the web API stores streamed event frames in PostgreSQL. Reports load the latest stored replay for the site and play it back in about 20 seconds. Active job execution and the final report store are still process-local; restarting the worker mid-scan loses the unfinished job.
+- Configure `WORKER_URL` in production. The worker is not published outside the Compose service network and accepts control requests only from private service addresses. It receives no database connection string; per-scan event access uses a short-lived HTTP-only cookie.
+- Compose runs `prisma migrate deploy` before starting the web container. For a local non-Compose setup, use `pnpm db:migrate` with your local database. The worker receives no database connection string.
+- Before production Compose, set `POSTGRES_PASSWORD` to a strong URL-safe value in `.env`; Compose builds the internal `DATABASE_URL` with the `postgres` service hostname.
 - Email sign-in and the Pesapal IPN handler are development simulators. Production requests are disabled until verified auth and server-side Pesapal status checks are connected.
 - The current app store is in-memory. Use a persistent database integration before storing production accounts, reports, or payment records.
 

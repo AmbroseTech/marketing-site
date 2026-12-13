@@ -10,7 +10,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     const upstream = await fetch(`${workerUrl.replace(/\/$/, "")}/scans/${id}/cancel`, {
       method: "POST",
-      headers: { "x-scan-token": token, ...(process.env.WORKER_API_TOKEN ? { Authorization: `Bearer ${process.env.WORKER_API_TOKEN}` } : {}) },
+      headers: { "x-scan-token": token },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000)
     });

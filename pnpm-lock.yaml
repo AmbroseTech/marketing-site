@@ -26,6 +26,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@proofbase/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@proofbase/ranking':
         specifier: workspace:*
         version: link:../../packages/ranking

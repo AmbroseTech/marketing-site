@@ -8,7 +8,9 @@ import { estimateValuation, type ValuationInput } from "@proofbase/valuation";
 import { GlassCard, ScoreRing, StatusPill } from "@proofbase/ui";
 import { ScanBuddy } from "@proofbase/ui/illustrations";
 import { ReportPlan, type ReportTask } from "@/components/ReportPlan";
+import { ScanReplayPlayer } from "@/components/ScanReplayPlayer";
 import { estimateFixValueImpact } from "@/lib/report-analysis";
+import { getScanReplayForSite } from "@/lib/scan-replay";
 import { getLeaderboard, getStore } from "@/lib/store";
 
 const moduleLabels: Record<keyof ModuleScores, string> = {
@@ -52,6 +54,7 @@ export default async function ReportContent({ slug }: { slug: string }) {
   const store = getStore();
   const site = store.sites.find((entry) => entry.slug === slug);
   if (!site) notFound();
+  const replayEvents = await getScanReplayForSite(site.slug);
   const verified = Boolean(site.verifiedAt && site.hasSnippet);
   const archetype = getSiteArchetype(site.moduleScores);
   const verdict = makeVerdict(site.moduleScores, archetype);
@@ -144,7 +147,7 @@ export default async function ReportContent({ slug }: { slug: string }) {
 
     <section className="grid gap-4 lg:grid-cols-2">
       <GlassCard className="p-5"><h2 className="text-lg font-semibold text-white">Problems found</h2>{ranked.length ? <div className="mt-3 space-y-3">{ranked.map((finding) => <article key={finding.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 text-xs"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold text-white">{finding.title}</h3><StatusPill label={finding.severity.toUpperCase()} tone={finding.severity === "critical" || finding.severity === "high" ? "rose" : "amber"}/></div><p className="mt-1 text-slate-400">{finding.explanation}</p><p className="mt-1 text-slate-500">Why it matters: {finding.whyItMatters}</p><p className="mt-1.5 text-cyan-300">Fix: {finding.fix}</p><a href={typeof finding.evidence?.url === "string" ? finding.evidence.url : site.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-cyan-200 underline">Open evidence URL</a><p className="mt-1 text-[10px] text-slate-500">Evidence detail: {finding.evidence ? Object.entries(finding.evidence).map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "URL only; selector and screenshot evidence were not captured."}</p></article>)}</div> : <p className="mt-3 text-sm text-slate-400">No actionable findings were returned.</p>}<p className="mt-3 text-[11px] text-slate-500">How measured: passive headers and static markup checks; active testing was not performed.</p></GlassCard>
-      <div className="space-y-4"><GlassCard className="p-5"><h2 className="text-lg font-semibold text-white">Scan replay</h2>{scanHistory.length ? <p className="mt-2 text-sm text-slate-300">Saved scan history is available, but action-by-action replay events were not stored.</p> : <p className="mt-2 text-sm text-slate-300">No scan event history is available.</p>}{scanScoreDelta === null ? <p className="mt-2 text-xs text-slate-400">Not enough data to compare this score with a previous scan.</p> : <p className="mt-2 text-xs text-cyan-200">Estimated score change since the previous scan: {scanScoreDelta > 0 ? "+" : ""}{scanScoreDelta} points.</p>}<StatusPill label="Replay not available" tone="amber"/><p className="mt-2 text-xs text-slate-500">The current scanner stores final findings, not timestamped stage, log, screenshot, and metric events.</p></GlassCard><GlassCard className="p-5"><h2 className="text-lg font-semibold text-white">How this report was measured</h2><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-400"><li>Score and archetype are deterministic rules over six module scores.</li><li>DNA uses the category and module scores as its stable seed.</li><li>Valuation uses the published configured formula and Estimated traffic range.</li><li>Model wording is disabled; all text shown is rule-based.</li><li>Demo sites remain labelled Demo and are not presented as Verified.</li></ul></GlassCard></div>
+      <div className="space-y-4"><GlassCard className="p-5"><ScanReplayPlayer events={replayEvents}/>{scanScoreDelta === null ? <p className="mt-3 text-xs text-slate-400">Not enough data to compare this score with a previous scan.</p> : <p className="mt-3 text-xs text-cyan-200">Estimated score change since the previous scan: {scanScoreDelta > 0 ? "+" : ""}{scanScoreDelta} points.</p>}</GlassCard><GlassCard className="p-5"><h2 className="text-lg font-semibold text-white">How this report was measured</h2><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-400"><li>Score and archetype are deterministic rules over six module scores.</li><li>DNA uses the category and module scores as its stable seed.</li><li>Valuation uses the published configured formula and Estimated traffic range.</li><li>Model wording is disabled; all text shown is rule-based.</li><li>Demo sites remain labelled Demo and are not presented as Verified.</li></ul></GlassCard></div>
     </section>
 
     <GlassCard className="p-5 sm:p-6"><ReportPlan slug={site.slug} title={site.title} tasks={tasks}/></GlassCard>

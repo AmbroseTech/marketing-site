@@ -235,6 +235,32 @@ model Scan {
   @@index([createdAt])
 }
 
+model ScanReplay {
+  id           String            @id @default(cuid())
+  workerScanId String            @unique @map("worker_scan_id")
+  siteSlug     String            @map("site_slug")
+  status       String            @default("RUNNING")
+  startedAt    DateTime          @default(now()) @map("started_at")
+  finishedAt   DateTime?         @map("finished_at")
+  events       ScanReplayEvent[]
+
+  @@index([siteSlug, startedAt])
+  @@index([status, startedAt])
+  @@map("ScanReplay")
+}
+
+model ScanReplayEvent {
+  id        String     @id @default(cuid())
+  replayId  String     @map("replay_id")
+  sequence  Int
+  emittedAt DateTime   @map("emitted_at")
+  event     Json
+  replay    ScanReplay @relation(fields: [replayId], references: [id], onDelete: Cascade)
+
+  @@unique([replayId, sequence])
+  @@map("ScanReplayEvent")
+}
+
 model Finding {
   id               String          @id @default(cuid())
   scanId           String          @map("scan_id")

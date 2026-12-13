@@ -2,7 +2,7 @@ import http from "node:http";
 import https from "node:https";
 import dns from "node:dns/promises";
 import { isIP } from "node:net";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { analyzeSnapshot, checkUrlSsrf, normalizeUrl, type PassiveScanReport } from "@proofbase/scanner";
 import { parseScanEvent, type ScanEvent, type StoredScanEvent } from "@proofbase/scanner";
 import { estimateActiveUsers, estimateValuation } from "@proofbase/valuation";
@@ -24,6 +24,7 @@ interface ScanJob {
   listeners: Set<http.ServerResponse>;
   controller: AbortController;
   finished: boolean;
+  status: "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
   result?: Awaited<ReturnType<typeof runLivePassiveScan>>;
   error?: string;
 }
@@ -48,13 +49,18 @@ function writeSse(response: http.ServerResponse, event: StoredScanEvent) {
 }
 
 function requestAuthorized(request: http.IncomingMessage): boolean {
-  const key = process.env.WORKER_API_TOKEN;
-  if (!key) return process.env.NODE_ENV !== "production";
-  const authorization = request.headers.authorization ?? "";
-  const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  const left = Buffer.from(candidate);
-  const right = Buffer.from(key);
-  return left.length === right.length && timingSafeEqual(left, right);
+  const address = request.socket.remoteAddress ?? "";
+  return process.env.NODE_ENV !== "production" || isTrustedWorkerCallerAddress(address);
+}
+
+export function isTrustedWorkerCallerAddress(address: string): boolean {
+  const normalized = address.toLowerCase().replace(/^::ffff:/, "");
+  if (!isIP(normalized)) return false;
+  if (normalized === "::1" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:")) return true;
+  const octets = normalized.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) return false;
+  const [first, second] = octets;
+  return first === 10 || first === 127 || (first === 172 && second! >= 16 && second! <= 31) || (first === 192 && second === 168);
 }
 
 function parseJsonBody(request: http.IncomingMessage): Promise<unknown> {
@@ -209,10 +215,10 @@ export async function runLivePassiveScan(rawUrl: string, options: { signal?: Abo
   if (truncated) send({ type: "log", stage: "fetching", message: `Response exceeded the ${MAX_HTML_BYTES / 1024 / 1024} MB analysis limit; the captured HTML was truncated.`, level: "warning" });
   done("fetching", "completed", undefined, loadTimeMs);
 
+  stage("rendering");
   for (const viewport of [360, 768, 1440] as const) {
     send({ type: "screenshot", viewport, status: "unavailable", reason: "Browser rendering is not configured on this worker yet." });
   }
-  stage("rendering");
   send({ type: "log", stage: "rendering", message: "Playwright is not installed; no browser screenshot or visual check was run.", level: "warning" });
   done("rendering", "skipped", "Browser rendering is not configured.");
 
@@ -310,14 +316,15 @@ function startServer() {
         const id = randomBytes(18).toString("base64url");
         const job: ScanJob = {
           id, accessToken: randomBytes(32).toString("base64url"), url: normalized.normalizedUrl,
-          createdAt: Date.now(), events: [], listeners: new Set(), controller: new AbortController(), finished: false
+          createdAt: Date.now(), events: [], listeners: new Set(), controller: new AbortController(), finished: false, status: "RUNNING"
         };
         jobs.set(id, job);
         void runLivePassiveScan(job.url, { signal: job.controller.signal, onEvent: (event) => emit(job, event) })
-          .then((result) => { job.result = result; emit(job, { type: "scan_done", status: "completed", reportSlug: result.report.site.slug, overallScore: result.report.overallScore }); })
+          .then((result) => { job.result = result; job.status = "COMPLETED"; emit(job, { type: "scan_done", status: "completed", reportSlug: result.report.site.slug, overallScore: result.report.overallScore }); })
           .catch((error: unknown) => {
             const cancelled = job.controller.signal.aborted || (error instanceof Error && error.name === "AbortError");
             job.error = error instanceof Error ? error.message : "Scan failed.";
+            job.status = cancelled ? "CANCELLED" : "FAILED";
             emit(job, { type: "scan_done", status: cancelled ? "cancelled" : "failed", error: cancelled ? "Scan cancelled." : job.error });
           });
         res.writeHead(201, { "Content-Type": "application/json" });
@@ -364,8 +371,10 @@ function startServer() {
       const job = jobFor(resultMatch[1]);
       const token = (req.headers["x-scan-token"] ?? "").toString();
       if (!job || token !== job.accessToken) { res.writeHead(404).end(); return; }
-      res.writeHead(job.finished && job.result ? 200 : 202, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(job.finished && job.result ? job.result : { status: job.finished ? "failed" : "running" }));
+      res.writeHead(job.finished ? 200 : 202, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(job.finished && job.result
+        ? { status: "completed", ...job.result }
+        : { status: job.status.toLowerCase(), ...(job.error ? { error: job.error } : {}) }));
       return;
     }
 

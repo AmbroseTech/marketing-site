@@ -45,6 +45,20 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql://proofbase:proofbase@postgres:5432/proofbase?schema=public
+    command: ["pnpm", "--filter", "@proofbase/db", "db:migrate:deploy"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     build:
       context: .
@@ -55,7 +69,6 @@ services:
       DATABASE_URL: postgresql://proofbase:proofbase@postgres:5432/proofbase?schema=public
       REDIS_URL: redis://redis:6379
       WORKER_URL: http://worker:4001
-      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-local-only-scan-token-change-before-production}
     ports:
       - "3000:3000"
     depends_on:
@@ -63,6 +76,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   worker:
     build:
@@ -70,7 +85,6 @@ services:
       dockerfile: infra/docker/Dockerfile.worker
     environment:
       WORKER_PORT: 4001
-      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-local-only-scan-token-change-before-production}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
 
   zap:

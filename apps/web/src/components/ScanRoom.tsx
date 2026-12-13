@@ -80,6 +80,9 @@ export function ScanRoom({ scanId }: { scanId: string }) {
               else setError(data.error ?? "The scan finished, but its report could not be saved.");
             })
             .catch(() => setError("The scan finished, but the report could not be loaded."));
+        } else {
+          setError(event.error ?? `The scan ${event.status}.`);
+          void fetch(`/api/scans/${scanId}/complete`, { method: "POST" }).catch(() => undefined);
         }
       }
     };

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { normalizeUrl } from "@proofbase/scanner";
 import { getSessionUser } from "@/lib/auth";
 import { getStore } from "@/lib/store";
+import { createScanReplay } from "@/lib/scan-replay";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -16,7 +18,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const workerUrl = process.env.WORKER_URL ?? (isProduction ? "" : "http://localhost:4001");
-  if (!workerUrl || (isProduction && !process.env.WORKER_API_TOKEN)) {
+  if (!workerUrl || (isProduction && !process.env.DATABASE_URL)) {
     return NextResponse.json(
       { error: "The live scanning service is not configured for this deployment yet." },
       { status: 503 }
@@ -32,10 +34,7 @@ export async function POST(request: Request) {
     const user = await getSessionUser();
     const upstream = await fetch(`${workerUrl.replace(/\/$/, "")}/scans`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(process.env.WORKER_API_TOKEN ? { Authorization: `Bearer ${process.env.WORKER_API_TOKEN}` } : {})
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: parsed.data.url }),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000)
@@ -43,6 +42,16 @@ export async function POST(request: Request) {
     const data = (await upstream.json().catch(() => null)) as { id?: string; accessToken?: string; error?: string } | null;
     if (!upstream.ok || !data?.id || !data.accessToken) {
       return NextResponse.json({ error: data?.error ?? "The scan worker could not start this scan." }, { status: upstream.status >= 500 ? 503 : 400 });
+    }
+    const replayReady = await createScanReplay(data.id, normalizeUrl(parsed.data.url).slug);
+    if (isProduction && !replayReady) {
+      await fetch(`${workerUrl.replace(/\/$/, "")}/scans/${data.id}/cancel`, {
+        method: "POST",
+        headers: { "x-scan-token": data.accessToken },
+        cache: "no-store",
+        signal: AbortSignal.timeout(3_000)
+      }).catch(() => undefined);
+      return NextResponse.json({ error: "Scan history storage is unavailable. Please try again later." }, { status: 503 });
     }
     const response = NextResponse.json({ scanId: data.id }, { status: 201 });
     response.cookies.set(`proofbase_scan_${data.id}`, data.accessToken, {
