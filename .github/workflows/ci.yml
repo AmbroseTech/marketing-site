@@ -76,6 +76,9 @@ jobs:
       - name: Build worker Docker image with Chromium
         run: docker compose -p proofbase-ci build worker
 
+      - name: Build migration Docker image
+        run: docker compose -p proofbase-ci build migrate
+
       - name: Start isolated stack
         run: docker compose -p proofbase-ci up --detach --no-build postgres redis objectstore migrate web worker
 
