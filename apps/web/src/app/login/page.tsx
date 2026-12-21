@@ -1,78 +1,57 @@
-"use client";
-
-import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { GlassCard } from "@proofbase/ui";
+import { DemoSignInForm } from "@/components/DemoSignInForm";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { googleAuthEnabled } from "@/auth";
 
-const demoSignInEnabled = process.env.NODE_ENV !== "production";
-
-export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email })
-      });
-      const data = (await response.json()) as { user?: { role: string }; error?: string };
-      if (!response.ok) {
-        setError(data.error || "Sign-in failed. Please try again.");
-        setLoading(false);
-        return;
-      }
-      router.push(data.user?.role === "ADMIN" ? "/admin" : "/dashboard");
-      router.refresh();
-    } catch {
-      setError("Connection problem. Check your internet and try again.");
-      setLoading(false);
-    }
-  }
-
+export default async function LoginPage({
+  searchParams
+}: {
+  searchParams?: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  const demoSignInEnabled = process.env.NODE_ENV !== "production";
   return (
     <div className="mx-auto max-w-md py-8 sm:py-12">
       <GlassCard className="space-y-5 p-6 sm:p-8">
         <div>
           <h1 className="text-2xl font-bold text-white">Sign in to your workspace</h1>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            {demoSignInEnabled
-              ? "This development preview uses demo email sign-in. Google and verified email links are not connected yet."
-              : "Sign-in is not available in this deployment yet. You can still scan sites and read public reports."}
+            Sign in to claim your sites, manage your founder profile, and use your workspace.
           </p>
         </div>
 
+        {params?.error && (
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+            Google sign-in could not be completed. Please try again.
+          </p>
+        )}
+
+        {googleAuthEnabled && <GoogleSignInButton />}
+
+        {googleAuthEnabled && demoSignInEnabled && (
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span className="h-px flex-1 bg-slate-700" />
+            <span>DEVELOPMENT PREVIEW</span>
+            <span className="h-px flex-1 bg-slate-700" />
+          </div>
+        )}
+
         {demoSignInEnabled ? (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <label className="block text-sm">
-              <span className="text-slate-300">Email address</span>
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                className="mt-1.5 min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-              />
-            </label>
-            {error && <p role="alert" aria-live="polite" className="text-sm text-rose-300">{error}</p>}
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-12 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:opacity-60"
-            >
-              {loading ? "Signing in..." : "Continue with demo sign-in"}
-            </button>
-          </form>
-        ) : (
+          <DemoSignInForm />
+        ) : !googleAuthEnabled ? (
+          <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm text-amber-200">
+            Google sign-in is not configured for this deployment yet.
+          </p>
+        ) : null}
+
+        {!googleAuthEnabled && demoSignInEnabled && (
+          <p className="text-xs leading-5 text-slate-500">
+            Google sign-in will appear after OAuth credentials are configured.
+          </p>
+        )}
+
+        {!demoSignInEnabled && !googleAuthEnabled && (
           <Link href="/" className="inline-flex min-h-11 items-center rounded-xl border border-cyan-400/30 px-4 py-2.5 text-sm font-medium text-cyan-200 hover:bg-cyan-500/10">
             Return to home
           </Link>

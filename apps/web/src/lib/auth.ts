@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { getStore } from "./store";
+import { getAdminEmails, isAdminEmail } from "./roles";
 
 export const SESSION_COOKIE_NAME = "proofbase_session";
-export const DEFAULT_ADMIN_EMAIL = "ambroseabaasa1@gmail.com";
+export { DEFAULT_ADMIN_EMAIL, getAdminEmails, isAdminEmail } from "./roles";
 
 export interface SessionUser {
   id: string;
@@ -13,18 +15,6 @@ export interface SessionUser {
 
 function getAuthSecret(): string {
   return process.env.AUTH_SECRET || "proofbase-dev-secret-change-in-production";
-}
-
-export function getAdminEmails(): string[] {
-  const raw = process.env.ADMIN_EMAILS || DEFAULT_ADMIN_EMAIL;
-  return raw
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-export function isAdminEmail(email: string): boolean {
-  return getAdminEmails().includes(email.trim().toLowerCase());
 }
 
 export function signSessionToken(user: SessionUser): string {
@@ -59,6 +49,22 @@ export function verifySessionToken(token: string): SessionUser | null {
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
+  if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
+    const { auth } = await import("../auth");
+    const authSession = await auth();
+    const email = authSession?.user?.email?.trim().toLowerCase();
+    if (email) {
+      const accountUser = getStore().users.find((entry) => entry.email.toLowerCase() === email);
+      const name = accountUser?.name || authSession?.user?.name?.trim() || email;
+      return {
+        id: accountUser?.id ?? email,
+        email,
+        name,
+        role: isAdminEmail(email) ? "ADMIN" : "USER"
+      };
+    }
+  }
+
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
