@@ -3,7 +3,6 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -37,7 +36,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Validate Prisma schema & generate client
         env:
@@ -47,8 +46,11 @@ jobs:
           pnpm db:generate
           pnpm --filter @proofbase/db db:migrate:deploy
 
-      - name: Typecheck & Lint
+      - name: Typecheck
         run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Run unit & integration tests with coverage
         run: pnpm test:coverage
@@ -57,14 +59,38 @@ jobs:
         run: pnpm build
 
   docker-build:
-    name: Verify Docker Images
+    name: Verify Docker Images and Browser Screenshot Flow
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: quality-and-tests
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build web Docker image
-        run: docker build -f infra/docker/Dockerfile.web -t proofbase-web:ci .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Build worker Docker image
-        run: docker build -f infra/docker/Dockerfile.worker -t proofbase-worker:ci .
+      - name: Build web Docker image
+        run: docker compose -p proofbase-ci build web
+
+      - name: Build worker Docker image with Chromium
+        run: docker compose -p proofbase-ci build worker
+
+      - name: Build migration Docker image
+        run: docker compose -p proofbase-ci build migrate
+
+      - name: Start isolated stack
+        run: docker compose -p proofbase-ci up --detach --no-build postgres redis objectstore migrate web worker
+
+      - name: Verify a real browser scan and persisted screenshot
+        run: node scripts/container-smoke.mjs
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:3000
+
+      - name: Show container logs after failure
+        if: failure()
+        run: docker compose -p proofbase-ci logs --no-color --tail=200
+
+      - name: Stop isolated stack
+        if: always()
+        run: docker compose -p proofbase-ci down --volumes --remove-orphans
