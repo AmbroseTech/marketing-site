@@ -78,6 +78,10 @@ services:
       REDIS_URL: redis://redis:6379
       WORKER_URL: http://worker:4001
       NODE_ENV: production
+      AUTH_SECRET: ${AUTH_SECRET:-replace-with-32-byte-random-secret}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
       S3_ENDPOINT: http://objectstore:9000
       S3_REGION: us-east-1
       S3_BUCKET: proofbase-assets

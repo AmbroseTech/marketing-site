@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { GlassCard } from "@proofbase/ui";
+import { signOutUser } from "@/app/actions/auth";
 
 export function SettingsClient({
   email,
@@ -54,12 +55,6 @@ export function SettingsClient({
     a.download = "proofbase-account-export.json";
     a.click();
     URL.revokeObjectURL(url);
-  }
-
-  async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/");
-    router.refresh();
   }
 
   return (
@@ -148,13 +143,14 @@ export function SettingsClient({
           >
             Export My Data (JSON)
           </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100"
-          >
-            Sign Out
-          </button>
+          <form action={signOutUser}>
+            <button
+              type="submit"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100"
+            >
+              Sign Out
+            </button>
+          </form>
         </div>
       </GlassCard>
     </div>

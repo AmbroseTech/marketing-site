@@ -37,6 +37,17 @@ pnpm test:coverage
 pnpm dev
 ```
 
+### Google sign-in
+
+Create an OAuth client in Google Cloud Console and add these authorized redirect URIs:
+
+- Local: `http://localhost:3000/api/auth/callback/google`
+- Production: `https://your-domain.example/api/auth/callback/google`
+
+Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` in the deployment environment, and replace `AUTH_SECRET` with a secure random value of at least 32 characters. `AUTH_TRUST_HOST=true` is enabled in the example environment for deployments behind a reverse proxy. Google sign-in is shown when both OAuth credentials are present. The email-only sign-in remains a development preview and is disabled in production.
+
+Auth.js stores its seven-day session in an encrypted cookie. Founder profiles and other app records still use the current in-memory store, so configure persistent storage before relying on them across server restarts.
+
 In a second terminal, run the worker for live scans:
 
 ```bash
@@ -55,7 +66,7 @@ make up
 - Configure `WORKER_URL` in production. The worker is not published outside the Compose service network and accepts control requests only from private service addresses. It receives no database connection string; per-scan event access uses a short-lived HTTP-only cookie.
 - Compose runs `prisma migrate deploy` before starting the web container. For a local non-Compose setup, use `pnpm db:migrate` with your local database. The worker receives no database connection string.
 - Before production Compose, set `POSTGRES_PASSWORD` to a strong URL-safe value in `.env`; Compose builds the internal `DATABASE_URL` with the `postgres` service hostname.
-- Email sign-in and the Pesapal IPN handler are development simulators. Production requests are disabled until verified auth and server-side Pesapal status checks are connected.
+- Google sign-in uses Auth.js when OAuth credentials are configured; the email-only sign-in is available only in development. The Pesapal IPN handler is still a development simulator, and production payment updates remain disabled until server-side Pesapal status checks are connected.
 - The current app store is in-memory. Use a persistent database integration before storing production accounts, reports, or payment records.
 
 ## UI and legal previews
