@@ -15,12 +15,14 @@ The wider repository already contains the public scan/report flow, report insigh
 - `pnpm build` - passed, including the optimized Next.js build.
 - `git diff --check` - passed.
 
-These checks do not validate a live Chromium run, MinIO/S3 screenshot persistence, Docker Compose, external Google OAuth, or a real Pesapal transaction.
+GitHub CI also runs frozen-lockfile install, lint, typecheck, coverage tests, and the production build. Its Compose job builds the web and worker images, starts PostgreSQL, Redis, and the S3-compatible object store, scans `https://example.com/` with the container's Chromium, then reads all three stored screenshots through the web API. CD publishes the CI-verified web and worker images to GHCR after a successful `main` CI run. No staging or production host is configured, so CD does not deploy the application.
+
+The earlier local checks above did not validate Chromium, S3 screenshot persistence, or Docker Compose. The GitHub Compose smoke test now covers those paths. External Google OAuth and a real Pesapal transaction remain untested.
 
 ## Unfinished and limitations
 
 - Scans and job state are still process-local. The worker scans the submitted page; full sitemap crawling, Lighthouse, axe, ZAP, open traffic data, and the complete five-minute queued pipeline are not implemented.
-- Browser rendering needs a compatible Chromium binary in the worker runtime. The current worker reports browser checks as unavailable if Chromium cannot launch. Install Chromium in the worker image and run an end-to-end capture before relying on screenshots.
+- The worker Docker image installs Debian Chromium. The GitHub Compose smoke test verifies all three viewport captures and reads the persisted JPEGs back. Other deployment images must also include a compatible Chromium binary; the worker reports browser checks as unavailable if Chromium cannot launch.
 - Screenshot persistence needs a reachable S3-compatible endpoint and a pre-created `S3_BUCKET`. In Compose, configure the endpoint using the MinIO service hostname rather than `localhost` from inside the web container.
 - The README documents the current in-memory application store and development-only auth/Pesapal simulators. Persistent production account/report/payment storage, verified OAuth and server-side Pesapal status validation remain unfinished.
 - Feature flag storage and cross-server Redis propagation are not connected to a persistent runtime store. The chat, voice, call, attachment and push features remain off by default and are not a production-ready communications system.

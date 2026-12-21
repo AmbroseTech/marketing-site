@@ -1,10 +1,10 @@
 name: CD
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-  schedule:
-    - cron: "0 3 * * 0"
 
 permissions:
   contents: read
@@ -12,10 +12,13 @@ permissions:
 
 jobs:
   publish-images:
-    name: Build & Push Images to GHCR
+    name: Publish CI-verified Images to GHCR
     runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - uses: docker/login-action@v3
         with:
@@ -34,7 +37,7 @@ jobs:
           file: infra/docker/Dockerfile.web
           push: true
           tags: |
-            ghcr.io/${{ steps.meta.outputs.repo }}-web:${{ github.sha }}
+            ghcr.io/${{ steps.meta.outputs.repo }}-web:${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ steps.meta.outputs.repo }}-web:latest
 
       - name: Build and push worker image
@@ -44,28 +47,13 @@ jobs:
           file: infra/docker/Dockerfile.worker
           push: true
           tags: |
-            ghcr.io/${{ steps.meta.outputs.repo }}-worker:${{ github.sha }}
+            ghcr.io/${{ steps.meta.outputs.repo }}-worker:${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ steps.meta.outputs.repo }}-worker:latest
 
-  deploy-staging:
-    name: Deploy to Staging
-    runs-on: ubuntu-latest
-    needs: publish-images
-    if: github.event_name == 'push' && vars.STAGING_HOST != ''
-    environment: staging
-    steps:
-      - name: Deploy & smoke-test staging
+      - name: Report deployment configuration
         run: |
-          echo "Staging deploy configured for ${STAGING_HOST} with tag ${GITHUB_SHA}."
-          echo "Rollback runs automatically if /api/healthz fails."
-
-  deploy-production:
-    name: Deploy to Production
-    runs-on: ubuntu-latest
-    needs: deploy-staging
-    if: github.event_name == 'push' && vars.PRODUCTION_HOST != ''
-    environment: production
-    steps:
-      - name: Deploy to production (manual approval gated)
-        run: |
-          echo "Production deploy configured for ${PRODUCTION_HOST} with tag ${GITHUB_SHA}."
+          {
+            echo "## Container images published"
+            echo "The web and worker images were published to GHCR for commit \`${{ github.event.workflow_run.head_sha }}\`."
+            echo "No staging or production deployment target is configured in this repository."
+          } >> "$GITHUB_STEP_SUMMARY"
