@@ -14,7 +14,7 @@
     "@proofbase/ranking": "workspace:*",
     "@proofbase/scanner": "workspace:*",
     "@proofbase/valuation": "workspace:*",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
